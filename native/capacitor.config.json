@@ -1,0 +1,11 @@
+{
+  "appId": "com.firprome.dengxia",
+  "appName": "灯下",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
