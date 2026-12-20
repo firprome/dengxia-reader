@@ -1,0 +1,60 @@
+name: build-android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'manifest.webmanifest'
+      - 'marked.min.js'
+      - 'mammoth.browser.min.js'
+      - 'icons/**'
+      - 'native/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Assemble web + Capacitor project
+        run: |
+          mkdir -p app/www
+          cp index.html manifest.webmanifest sw.js marked.min.js mammoth.browser.min.js app/www/
+          cp -r icons app/www/icons
+          cp native/package.json native/capacitor.config.json app/
+          cd app
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dengxia-debug-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
