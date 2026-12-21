@@ -257,6 +257,31 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 .home-actions{display:flex;flex-wrap:wrap;gap:var(--sp-3);margin-top:var(--sp-8)}
 .home-recent{margin-top:var(--sp-12);padding-top:var(--sp-6);border-top:1px solid var(--border)}
 .home-recent h2{margin:0 0 var(--sp-3);font:500 12px/1.6 var(--font-ui);letter-spacing:.1em;color:var(--muted)}
+
+/* ---------- 我的书架 ---------- */
+.shelf-note{margin:var(--sp-3) 0 0;font:400 13px/1.7 var(--font-ui);color:var(--muted)}
+.shelf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:var(--sp-8) var(--sp-4);margin-top:var(--sp-8)}
+.book-card{display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:none;text-align:start;cursor:pointer;color:inherit;min-width:0}
+.book-cover{position:relative;aspect-ratio:3/4;border-radius:5px 10px 10px 5px;background:var(--cover-bg,#b4501b);color:var(--cover-fg,#fff6ea);box-shadow:0 8px 18px rgba(0,0,0,.18),inset 10px 0 14px -10px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px 12px 16px 20px;overflow:hidden;transition:transform var(--dur-fast) var(--ease)}
+.book-card:hover .book-cover{transform:translateY(-2px)}
+.book-card:active .book-cover{transform:translateY(0)}
+.book-cover .bt{writing-mode:vertical-rl;font-family:var(--font-display);font-weight:500;font-size:17px;line-height:1.3;letter-spacing:.1em;max-height:100%;overflow:hidden;text-overflow:ellipsis}
+.book-cover .bl{position:absolute;left:8px;top:10px;writing-mode:vertical-rl;font:500 10px/1 var(--font-ui);letter-spacing:.14em;opacity:.72}
+.book-cover .bd{position:absolute;right:7px;bottom:8px;padding:2px 5px;border-radius:3px;background:rgba(255,255,255,.22);font:500 10px/1.2 var(--font-ui);letter-spacing:.04em}
+.book-card[data-kind="novel"] .book-cover{--cover-bg:#b4501b;--cover-fg:#fff6ea}
+.book-card[data-kind="import"] .book-cover{--cover-bg:#31424b;--cover-fg:#eef0ea}
+.book-card[data-kind="notes"] .book-cover{--cover-bg:#55613f;--cover-fg:#f3f1e2}
+.book-title{margin:2px 0 0;font:500 14px/1.4 var(--font-ui);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book-sub{font:400 12px/1.5 var(--font-ui);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book-prog{height:3px;border-radius:2px;background:var(--border);overflow:hidden}
+.book-prog i{display:block;height:100%;width:0;background:var(--fg);opacity:.65}
+.toc-book-head{display:flex;align-items:center;padding:var(--sp-2) var(--sp-2) 0}
+.toc-back{border:0;background:none;padding:4px 6px;border-radius:var(--r-sm);font:500 12px/1.4 var(--font-ui);letter-spacing:.04em;color:var(--muted);cursor:pointer}
+.toc-back:hover{background:var(--surface-2);color:var(--fg)}
+.toc-book-title{margin:var(--sp-2) 0 var(--sp-1);padding:0 10px;font:500 13px/1.6 var(--font-display);letter-spacing:.06em;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toc-blurb{margin:var(--sp-4) 10px 0;font:400 12px/1.75 var(--font-body);color:var(--muted)}
+.crumb-link{border:0;background:none;padding:0;color:var(--muted);font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:2px}
+.crumb-link:hover{color:var(--fg)}
 .recent-list{margin:0;padding:0;list-style:none}
 .recent-list button{display:flex;align-items:baseline;gap:var(--sp-3);width:100%;padding:var(--sp-3) 0;border:0;border-bottom:1px solid var(--border);background:none;text-align:start;cursor:pointer}
 .recent-list button:hover .recent-title{color:var(--fg)}
@@ -303,6 +328,16 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 .composer textarea{display:block;width:100%;min-height:84px;max-height:38vh;resize:vertical;padding:var(--sp-3);border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--fg);font:400 14px/1.75 var(--font-ui)}
 .composer-foot{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3)}
 .composer-hint{flex:1;font:400 12px/1.5 var(--font-ui);color:var(--faint)}
+.composer-count{font:400 12px/1 var(--font-ui);color:var(--faint);font-variant-numeric:tabular-nums}
+.composer-quote{margin:0 0 var(--sp-2);padding:var(--sp-2) var(--sp-3);border-radius:var(--r-md);background:var(--surface-2);color:var(--muted)}
+.composer-quote-k{display:block;font:500 11px/1.6 var(--font-ui);letter-spacing:.08em;color:var(--faint)}
+.composer-quote-t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:400 13px/1.7 var(--font-body)}
+.composer-types{display:flex;gap:2px;padding:2px;margin:0 0 var(--sp-3);border-radius:var(--r-md);background:var(--surface-2)}
+.composer-types button{flex:1;height:32px;border:0;border-radius:7px;background:transparent;color:var(--muted);font:500 13px/1 var(--font-ui);cursor:pointer}
+.composer-types button[aria-pressed="true"]{background:var(--bg);color:var(--fg)}
+.composer-note{display:block;width:100%;margin-top:var(--sp-2);height:38px;padding:0 var(--sp-3);border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--fg);font:400 14px/1 var(--font-ui)}
+.para-actions{display:flex;gap:var(--sp-2);margin:0 0 var(--sp-3)}
+.para-actions .btn{flex:1}
 
 /* ---------- 提示 ---------- */
 .toast{position:fixed;z-index:50;left:50%;bottom:28px;transform:translateX(-50%);display:flex;align-items:center;gap:var(--sp-4);max-width:calc(100vw - 32px);padding:10px 16px;border-radius:var(--r-md);background:var(--fg);color:var(--bg);font:500 13px/1.5 var(--font-ui);box-shadow:var(--shadow)}
@@ -337,6 +372,9 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
   .home-title{font-size:32px}
   .doc-title{font-size:26px}
   .settings-pop{inset-inline:12px;width:auto}
+  /* 手机：评论面板改成从底部升起的半屏面板（起点那种） */
+  .rail{inset:auto 0 0 0;left:0;right:0;width:auto;height:min(78vh,640px);border-inline-start:0;border-top:1px solid var(--border);border-radius:var(--r-lg) var(--r-lg) 0 0;transform:translateY(105%);padding-bottom:var(--sab)}
+  .app[data-rail="open"] .rail{transform:none}
 }
 @media (max-width:520px){
   :root{--prose-size:18px}
@@ -357,6 +395,8 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
   .seg button{height:34px;padding:0 14px}
   .bubble{min-width:24px;height:24px;line-height:22px;padding:0 8px}
   .cm-actions .icon-btn{width:40px;height:40px}
+  /* 触屏上不用系统选字：长按一段由我们自己接管（弹出发评价/修改意见的面板） */
+  .prose .blk{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:0s !important;animation-duration:0s !important}
@@ -529,15 +569,24 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       <button type="button" class="chip-btn" data-f="all" aria-pressed="true">全部</button>
       <button type="button" class="chip-btn" data-f="open" aria-pressed="false">未处理</button>
       <button type="button" class="chip-btn" data-f="done" aria-pressed="false">已处理</button>
-      <button type="button" class="chip-btn" data-f="edit" aria-pressed="false">只看改字</button>
+      <button type="button" class="chip-btn" data-f="edit" aria-pressed="false">只看修改意见</button>
     </div>
     <div class="rail-body" id="railBody"></div>
     <form class="composer" id="composer" hidden>
       <p class="composer-target" id="composerTarget"></p>
-      <p class="composer-links" id="composerSwitch"></p>
-      <textarea id="composerText" rows="3" aria-labelledby="composerTarget"></textarea>
+      <div class="composer-quote" id="composerQuote" hidden>
+        <span class="composer-quote-k">原文</span>
+        <span class="composer-quote-t" id="composerQuoteText"></span>
+      </div>
+      <div class="composer-types" id="composerTypes" role="group" aria-label="评论种类" hidden>
+        <button type="button" data-mode="suggest" aria-pressed="false">修改意见</button>
+        <button type="button" data-mode="review" aria-pressed="true">评价</button>
+      </div>
+      <textarea id="composerText" rows="3"></textarea>
+      <input type="text" id="composerNote" class="composer-note" placeholder="说明 / 理由（可不填）" maxlength="200" autocomplete="off" hidden>
       <div class="composer-foot">
         <span class="composer-hint">Ctrl + Enter 发表</span>
+        <span class="composer-count" id="composerCount">0/500</span>
         <button type="button" class="btn btn-ghost" id="composerCancel">取消</button>
         <button type="submit" class="btn btn-primary" id="composerSubmit">发表</button>
       </div>
@@ -1037,44 +1086,95 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     return S.lib.docs.filter(function (d) { return groupOf(d) === 'text' && d.sections.length; });
   }
 
+  /* ---------- 书架：一本“书” = 若干篇稿子的章节顺序表 ---------- */
+
+  function makeBook(id, title, kind, docs) {
+    var chapters = [];
+    docs.forEach(function (d) {
+      d.sections.forEach(function (s) {
+        chapters.push({ doc: d.id, sec: s.id, title: s.title, docTitle: d.title, chars: s.chars || 0 });
+      });
+    });
+    return { id: id, title: title, kind: kind, docs: docs, chapters: chapters };
+  }
+  function bookList() {
+    var out = [];
+    var textDocs = S.lib.docs.filter(function (d) { return groupOf(d) === 'text' && d.sections.length; });
+    if (textDocs.length) out.push(makeBook('novel', S.lib.title || '未命名', 'novel', textDocs));
+    S.lib.docs.filter(function (d) { return groupOf(d) === 'import' && d.sections.length; }).forEach(function (d) {
+      out.push(makeBook('imp:' + d.id, d.title, 'import', [d]));
+    });
+    var notes = S.lib.docs.filter(function (d) { return groupOf(d) === 'notes' && d.sections.length; });
+    if (notes.length) out.push(makeBook('notes', '设定与资料', 'notes', notes));
+    return out;
+  }
+  function currentBook() {
+    if (!S.bookId) return null;
+    var list = bookList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === S.bookId) return list[i];
+    return null;
+  }
+  function bookOfDoc(docId) {
+    var list = bookList();
+    for (var i = 0; i < list.length; i++) {
+      for (var j = 0; j < list[i].docs.length; j++) if (list[i].docs[j].id === docId) return list[i];
+    }
+    return null;
+  }
+  function chapterIndexInBook(book, docId, secTitle) {
+    if (!book) return -1;
+    for (var i = 0; i < book.chapters.length; i++) {
+      if (book.chapters[i].doc === docId && book.chapters[i].title === secTitle) return i;
+    }
+    return -1;
+  }
+  function bookReadCount(book) {
+    var n = 0;
+    book.chapters.forEach(function (c) { if (S.read[secKey(c.doc, c.title)]) n++; });
+    return n;
+  }
+
   function renderToc() {
     var toc = $('#toc');
     toc.replaceChildren();
-    var groups = { text: [], import: [], notes: [] };
-    S.lib.docs.forEach(function (d) { groups[groupOf(d)].push(d); });
-    ['text', 'import', 'notes'].forEach(function (g) {
-      if (!groups[g].length) return;
-      toc.appendChild(el('section', { class: 'toc-group', 'aria-label': GROUP_NAMES[g] },
-        el('h2', { text: GROUP_NAMES[g] }, groups[g].map(renderTocDoc))));
+    var book = currentBook();
+    if (book) {
+      var back = el('button', { type: 'button', class: 'toc-back', text: '‹ 书架' });
+      back.addEventListener('click', function () { closeSidebarOnNarrow(); showHome(); });
+      toc.appendChild(el('div', { class: 'toc-book-head' }, back));
+      toc.appendChild(el('h2', { class: 'toc-book-title', text: book.title + ' · ' + book.chapters.length + ' 章' }));
+      var list = el('ul', { class: 'toc-list' });
+      book.chapters.forEach(function (c) {
+        var mine = S.doc && S.sec && c.doc === S.doc.id && c.title === S.sec.title;
+        var btn = el('button', {
+          type: 'button',
+          class: 'toc-item' + (S.read[secKey(c.doc, c.title)] ? '' : ' is-unread'),
+          'aria-current': mine ? 'page' : null
+        }, [el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { class: 't', text: c.title })]);
+        var count = S.items.filter(function (it) { return it.doc === c.doc && it.sec === c.title; }).length;
+        if (count) btn.appendChild(el('span', { class: 'n has', text: count }));
+        btn.addEventListener('click', function () { closeSidebarOnNarrow(); openDoc(c.doc, c.sec); });
+        list.appendChild(el('li', null, btn));
+      });
+      toc.appendChild(list);
+      return;
+    }
+    // 书架上：左栏列出所有书
+    toc.appendChild(el('h2', { text: '我的书架' }));
+    var ul = el('ul', { class: 'toc-list' });
+    bookList().forEach(function (b) {
+      var btn = el('button', { type: 'button', class: 'toc-item', 'aria-current': S.bookId === b.id ? 'page' : null },
+        [el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { class: 't', text: b.title }), el('span', { class: 'n', text: bookReadCount(b) + '/' + b.chapters.length })]);
+      btn.addEventListener('click', function () { closeSidebarOnNarrow(); openBook(b.id); });
+      ul.appendChild(el('li', null, btn));
     });
-  }
-  function renderTocDoc(doc) {
-    var det = el('details', { class: 'toc-doc' });
-    if (S.doc && S.doc.id === doc.id) det.open = true;
-    var total = itemsInDoc(doc.id).length;
-    det.appendChild(el('summary', null, [
-      el('span', { class: 'chev' }, icon('chev', 14)),
-      el('span', { class: 't', text: doc.title }),
-      total ? el('span', { class: 'cnt', text: total + ' 条' }) : null
-    ]));
-    det.appendChild(el('ul', { class: 'toc-list' }, doc.sections.map(function (s) {
-      var mine = S.doc && S.doc.id === doc.id && S.sec && S.sec.title === s.title;
-      var btn = el('button', {
-        type: 'button',
-        class: 'toc-item' + (S.read[secKey(doc.id, s.title)] ? '' : ' is-unread'),
-        'aria-current': mine ? 'page' : null
-      }, [el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { class: 't', text: s.title })]);
-      var count = S.items.filter(function (it) { return it.doc === doc.id && it.sec === s.title; }).length;
-      if (count) btn.appendChild(el('span', { class: 'n has', text: count }));
-      btn.addEventListener('click', function () { closeSidebarOnNarrow(); openDoc(doc.id, s.id); });
-      return el('li', null, btn);
-    })));
-    return det;
+    toc.appendChild(ul);
+    if (S.lib.blurb) toc.appendChild(el('p', { class: 'toc-blurb', text: S.lib.blurb }));
   }
   function renderFoot() {
     var chapters = 0, read = 0;
     chapterDocs().forEach(function (d) { d.sections.forEach(function (s) { chapters++; if (S.read[secKey(d.id, s.title)]) read++; }); });
-    text($('#footNote'), chapters ? ('已读 ' + read + ' / ' + chapters + ' 章 · 评论和改字 ' + S.items.length + ' 条') : ('评论和改字 ' + S.items.length + ' 条'));
+    text($('#footNote'), chapters ? ('已读 ' + read + ' / ' + chapters + ' 章 · 评价与修改 ' + S.items.length + ' 条') : ('评价与修改 ' + S.items.length + ' 条'));
   }
 
   /* ---------- 打开与渲染 ---------- */
@@ -1097,10 +1197,27 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       if (!sec) { toast('这个文档里没有可读的内容'); return; }
       S.doc = doc;
       S.sec = sec;
+      var book = bookOfDoc(docId);
+      S.bookId = book ? book.id : null;
       S.active = null; S.sel = null; S.compose = null; S.tab = 'para'; S.find = opt.find || null;
       if (!parseHash() || parseHash().doc !== docId || parseHash().sec !== sec.id) writeHash(docId, sec.id);
       renderDoc(opt);
     }).catch(function (err) { toast(err.message); });
+  }
+
+  // 从书架点一本书：进它上次读到的那一章（没有就第一章）
+  function openBook(bookId) {
+    var book = null, list = bookList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === bookId) book = list[i];
+    if (!book || !book.chapters.length) { toast('这本书还没有内容'); return; }
+    S.bookId = book.id;
+    var target = null, opt = {};
+    if (S.progress) {
+      var pi = chapterIndexInBook(book, S.progress.doc, S.progress.sec);
+      if (pi >= 0) { target = book.chapters[pi]; opt = { p: S.progress.p, ratio: S.progress.ratio }; }
+    }
+    if (!target) target = book.chapters[0];
+    openDoc(target.doc, target.sec, opt);
   }
 
   function renderDoc(opt) {
@@ -1147,7 +1264,11 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 
   function renderCrumb() {
     var c = $('#crumb');
-    c.replaceChildren(el('b', { text: S.doc.title }), ' › ', S.sec.title);
+    var back = el('button', { type: 'button', class: 'crumb-link', text: '我的书架' });
+    back.addEventListener('click', showHome);
+    var book = currentBook();
+    if (book) c.replaceChildren(back, ' › ', el('b', { text: book.title }), ' › ', S.sec.title);
+    else c.replaceChildren(back, ' › ', el('b', { text: S.doc.title }), ' › ', S.sec.title);
   }
 
   function buildProse() {
@@ -1167,9 +1288,8 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     S.blocks.forEach(function (b, i) {
       b.addEventListener('click', function (e) {
         if (e.target.closest('.bubble') || S.suppressClick) return;
-        // 有评论的段落：点开看。触屏没有悬停，看不见加号：点一下直接写
+        // 点一段：有评论就打开看；没评论不弹输入框（发评论要长按一段，避免误触）
         if (itemsAt(i).length) setActive(i, true);
-        else if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) startCompose({ type: 'comment', p: i, quote: '' });
       });
       decorateBlock(i);
     });
@@ -1192,7 +1312,11 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     if (all.length) text(bub, String(all.length));
     else bub.appendChild(icon('plus', 12));
     bub.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    bub.addEventListener('click', function (e) { e.stopPropagation(); startCompose({ type: 'comment', p: i, quote: '' }); });
+    bub.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (itemsAt(i).length) setActive(i, true);
+      else startCompose({ kind: 'para', mode: 'review', p: i, quote: '' });
+    });
     b.appendChild(bub);
   }
 
@@ -1275,33 +1399,42 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     scheduleState();
   }
 
+  // 当前书里这一章的前后章
+  function chapterNav() {
+    var book = currentBook();
+    if (book) {
+      var idx = chapterIndexInBook(book, S.doc.id, S.sec.title);
+      if (idx >= 0) {
+        return { book: book, idx: idx, prev: idx > 0 ? book.chapters[idx - 1] : null, next: idx < book.chapters.length - 1 ? book.chapters[idx + 1] : null };
+      }
+    }
+    // 不在书里（理论上不会发生）：退回到本文档内部前后节
+    var si = S.doc.sections.indexOf(S.sec);
+    var prev = si > 0 ? { doc: S.doc.id, sec: S.doc.sections[si - 1].id, title: S.doc.sections[si - 1].title } : null;
+    var next = si < S.doc.sections.length - 1 ? { doc: S.doc.id, sec: S.doc.sections[si + 1].id, title: S.doc.sections[si + 1].title } : null;
+    return { book: null, idx: si, prev: prev, next: next };
+  }
   function renderPager() {
     var pager = $('#pager');
     pager.replaceChildren();
-    var docs = groupOf(S.doc) === 'text' ? chapterDocs() : [S.doc];
-    var di = docs.indexOf(S.doc);
-    var si = S.doc.sections.indexOf(S.sec);
-    var prev = si > 0 ? { doc: S.doc, sec: S.doc.sections[si - 1] } : (di > 0 ? { doc: docs[di - 1], sec: docs[di - 1].sections.slice(-1)[0] } : null);
-    var next = si < S.doc.sections.length - 1 ? { doc: S.doc, sec: S.doc.sections[si + 1] } : (di > -1 && di < docs.length - 1 ? { doc: docs[di + 1], sec: docs[di + 1].sections[0] } : null);
-    pager.appendChild(pagerBtn('left', '上一章', prev));
-    pager.appendChild(pagerBtn('right', '下一章', next, true));
+    var nav = chapterNav();
+    pager.appendChild(pagerBtn('left', '上一章', nav.prev));
+    pager.appendChild(pagerBtn('right', '下一章', nav.next, true));
   }
   // 后台把下一章取回来（本机模式按文档缓存；在线模式整本已在内存里）
   function prefetchNext() {
-    var docs = groupOf(S.doc) === 'text' ? chapterDocs() : [S.doc];
-    var di = docs.indexOf(S.doc), si = S.doc.sections.indexOf(S.sec);
-    var nextDoc = si < S.doc.sections.length - 1 ? S.doc : (di > -1 && di < docs.length - 1 ? docs[di + 1] : null);
-    if (nextDoc) Store.prefetchDoc(nextDoc.id);
+    var nav = chapterNav();
+    if (nav.next) Store.prefetchDoc(nav.next.doc);
   }
   function pagerBtn(dir, label, target, after) {
     var btn = el('button', {
       type: 'button', class: 'btn', 'aria-disabled': target ? null : 'true',
-      title: target ? label + '：' + target.sec.title : '没有了'
+      title: target ? label + '：' + target.title : '没有了'
     });
     if (!after) btn.appendChild(icon(dir));
-    btn.appendChild(el('span', { text: target ? label + '：' + target.sec.title : (dir === 'left' ? '前面没有了' : '后面还没有写') }));
+    btn.appendChild(el('span', { text: target ? label + '：' + target.title : (dir === 'left' ? '前面没有了' : '后面还没有写') }));
     if (after) btn.appendChild(icon(dir));
-    if (target) btn.addEventListener('click', function () { openDoc(target.doc.id, target.sec.id); });
+    if (target) btn.addEventListener('click', function () { openDoc(target.doc, target.sec); });
     else btn.addEventListener('click', function () { toast(dir === 'left' ? '这已经是开头了' : '作者还没有写到这儿'); });
     return btn;
   }
@@ -1410,12 +1543,19 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 
   function renderParaTab(body) {
     if (S.active == null) {
-      body.appendChild(el('p', { class: 'rail-empty', text: '点一段字旁边的小圈；或者划选几个字，选「评论」或「改字」。' }));
+      body.appendChild(el('p', { class: 'rail-empty', text: '长按正文里的一段，就能写评价或修改意见；点有数字的小圈，看这一段的评论。' }));
       return;
     }
     var list = itemsAt(S.active).sort(byTime);
     body.appendChild(el('p', { class: 'anchor-quote', text: S.blocks[S.active].__raw }));
-    if (!list.length) body.appendChild(el('p', { class: 'rail-empty', text: '这一段还没有人说过话。' }));
+    var acts = el('div', { class: 'para-actions' }, [
+      el('button', { type: 'button', class: 'btn', text: '写评价' }),
+      el('button', { type: 'button', class: 'btn', text: '写修改意见' })
+    ]);
+    acts.children[0].addEventListener('click', function () { startCompose({ kind: 'para', mode: 'review', p: S.active, quote: '' }); });
+    acts.children[1].addEventListener('click', function () { startCompose({ kind: 'para', mode: 'suggest', p: S.active, quote: '' }); });
+    body.appendChild(acts);
+    if (!list.length) body.appendChild(el('p', { class: 'rail-empty', text: '这一段还没有评论。' }));
     list.forEach(function (it) { body.appendChild(commentNode(it)); });
   }
 
@@ -1451,7 +1591,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       return true;
     });
     if (!list.length) {
-      body.appendChild(el('p', { class: 'rail-empty', text: S.items.length ? '这个筛选下没有东西。' : '还没有评论。读到哪儿有想法，就划一段字。' }));
+      body.appendChild(el('p', { class: 'rail-empty', text: S.items.length ? '这个筛选下没有东西。' : '还没有评论。长按正文里的一段，写评价或修改意见。' }));
       return;
     }
     var byDoc = {};
@@ -1475,7 +1615,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 
   function commentNode(it, ctx) {
     ctx = ctx || {};
-    var kind = it.type === 'edit' ? '改字' : it.type === 'chapter' ? '章评' : '评论';
+    var kind = it.type === 'edit' ? '修改意见' : it.type === 'chapter' ? '章评' : '评价';
     var cm = el('article', { class: 'cm' });
     var top = el('div', { class: 'cm-top' }, [
       el('span', { class: 'who', text: '你' }),
@@ -1485,7 +1625,9 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     if (ctx.where) top.appendChild(el('span', { text: '· ' + ctx.where }));
     cm.appendChild(top);
     if (it.type === 'edit') {
-      cm.appendChild(el('p', { class: 'cm-diff' }, diffInline(it)));
+      if (it.newText) cm.appendChild(el('p', { class: 'cm-diff' }, diffInline(it)));
+      if (it.text) cm.appendChild(el('p', { class: 'cm-text', text: it.text }));
+      if (!it.newText && it.quote) cm.appendChild(el('p', { class: 'cm-quote', text: '「' + it.quote + '」' }));
     } else {
       cm.appendChild(el('p', { class: 'cm-text', text: it.text }));
       if (it.quote) cm.appendChild(el('p', { class: 'cm-quote', text: '「' + it.quote + '」' }));
@@ -1543,11 +1685,23 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     }).catch(function (err) { toast(err.message); });
   }
 
-  /* ---------- 写评论、改字 ---------- */
+  /* ---------- 写评价 / 修改意见 / 章评 ---------- */
+
+  function composeQuote(c) {
+    if (!c || c.kind !== 'para') return '';
+    if (c.quote) return c.quote;
+    var b = c.p != null ? S.blocks[c.p] : null;
+    return b ? b.__raw : '';
+  }
 
   function startCompose(c) {
+    // 兼容旧的 { type: 'comment' | 'edit' | 'chapter' } 写法
+    if (c && c.type && !c.kind) {
+      if (c.type === 'chapter') c = { kind: 'chapter' };
+      else c = { kind: 'para', mode: c.type === 'edit' ? 'suggest' : 'review', p: c.p, quote: c.quote || '' };
+    }
     S.compose = c;
-    S.tab = c.type === 'chapter' ? 'sec' : 'para';
+    S.tab = c.kind === 'chapter' ? 'sec' : 'para';
     if (c.p != null) {
       if (S.active != null && S.blocks[S.active]) S.blocks[S.active].classList.remove('is-active');
       S.active = c.p;
@@ -1556,42 +1710,58 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     setRail(true);
     renderRail();
     var ta = $('#composerText');
-    ta.value = c.type === 'edit' ? (c.quote || S.blocks[c.p].__raw) : '';
+    ta.value = (c.kind === 'para' && c.mode === 'suggest') ? composeQuote(c) : '';
+    var note = $('#composerNote');
+    if (note) note.value = '';
     autoGrow(ta);
-    setTimeout(function () { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 60);
+    updateComposerCount();
+    setTimeout(function () {
+      ta.focus();
+      if (c.kind === 'para' && c.mode === 'suggest') ta.setSelectionRange(ta.value.length, ta.value.length);
+    }, 60);
   }
 
-  function targetLabel(c) {
-    if (c.type === 'chapter') return '章评 · ' + S.sec.title;
-    var q = c.quote || S.blocks[c.p].__raw;
-    return (c.type === 'edit' ? '改字 · ' : '评论 · ') + '「' + clip(q, 44) + '」';
+  function setComposeMode(mode) {
+    var c = S.compose;
+    if (!c || c.kind !== 'para' || c.mode === mode) return;
+    var ta = $('#composerText');
+    var q = composeQuote(c), cur = ta.value;
+    c.mode = mode;
+    if (mode === 'suggest') { if (!cur) ta.value = q; }
+    else if (cur === q) ta.value = '';
+    autoGrow(ta);
+    renderComposer();
+    ta.focus();
   }
 
   function renderComposer() {
     var form = $('#composer'), c = S.compose;
     form.hidden = !c;
     if (!c) return;
-    text($('#composerTarget'), targetLabel(c));
-    text($('#composerSubmit'), c.type === 'edit' ? '保存改字' : '发表');
-    var sw = $('#composerSwitch');
-    sw.replaceChildren();
-    if (c.type === 'chapter') { sw.hidden = true; return; }
-    sw.hidden = false;
-    if (c.type === 'comment') {
-      sw.appendChild(switchBtn('改成「改字」', function () { startCompose({ type: 'edit', p: c.p, quote: c.quote }); }));
-    } else {
-      sw.appendChild(switchBtn('改成「评论」', function () { startCompose({ type: 'comment', p: c.p, quote: c.quote }); }));
+    var isChapter = c.kind === 'chapter';
+    var isSuggest = !isChapter && c.mode === 'suggest';
+    text($('#composerTarget'), isChapter ? ('章评 · ' + S.sec.title) : isSuggest ? '修改意见' : '评价');
+    var q = composeQuote(c);
+    var qBox = $('#composerQuote');
+    if (isChapter || !q) qBox.hidden = true;
+    else { qBox.hidden = false; text($('#composerQuoteText'), q); }
+    $('#composerTypes').hidden = isChapter;
+    if (!isChapter) {
+      $$('#composerTypes [data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-mode') === c.mode ? 'true' : 'false'); });
     }
-    if (!c.quote) sw.appendChild(switchBtn(c.type === 'edit' ? '只改划选的字' : '划选几个字再评论', function () {
-      toast('先在正文里划选');
-      setRail(false);
-    }));
+    var ta = $('#composerText');
+    ta.setAttribute('placeholder', isSuggest ? '改成…（可以直接改上面这句）' : isChapter ? '读完这章，想说点什么…' : '写点评价…');
+    ta.setAttribute('maxlength', isSuggest ? '2000' : '500');
+    $('#composerNote').hidden = !isSuggest;
+    text($('#composerSubmit'), isSuggest ? '提交意见' : '发表');
+    updateComposerCount();
   }
-  function switchBtn(label, fn) {
-    var b = el('button', { type: 'button', class: 'anchor-jump' }, label);
-    b.style.marginInlineEnd = '12px';
-    b.addEventListener('click', fn);
-    return b;
+  function updateComposerCount() {
+    var c = S.compose;
+    if (!c) return;
+    var ta = $('#composerText');
+    var max = c.kind === 'para' && c.mode === 'suggest' ? 2000 : 500;
+    text($('#composerCount'), ta.value.length + '/' + max);
   }
   function autoGrow(ta) {
     ta.style.height = 'auto';
@@ -1602,25 +1772,30 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
   function submitCompose() {
     var c = S.compose;
     if (!c || composing) return;
-    var val = $('#composerText').value.replace(/\s+$/, '');
-    if (!val.trim()) { toast('先写点什么'); return; }
+    var ta = $('#composerText');
+    var val = ta.value.replace(/\s+$/, '');
+    var noteEl = $('#composerNote');
+    var noteVal = noteEl ? noteEl.value.replace(/\s+$/, '') : '';
     var b = c.p != null ? S.blocks[c.p] : null;
     var item;
-    if (c.type === 'edit') {
-      var quote = c.quote || (b ? b.__raw : '');
-      if (val === quote) { toast('和原文一样，没有改动'); return; }
-      if (!b || b.__raw.indexOf(quote) < 0) { toast('原文变了，这一处改不了。刷新页面再试'); return; }
-      item = { type: 'edit', doc: S.doc.id, sec: S.sec.title, p: c.p, prefix: norm(b.__raw).slice(0, 24), quote: quote, text: '', newText: val };
-    } else if (c.type === 'chapter') {
+    if (c.kind === 'chapter') {
+      if (!val.trim()) { toast('先写点什么'); return; }
       item = { type: 'chapter', doc: S.doc.id, sec: S.sec.title, p: null, prefix: '', quote: '', text: val };
+    } else if (c.mode === 'suggest') {
+      var quote = composeQuote(c);
+      if (!b || b.__raw.indexOf(quote) < 0) { toast('原文变了，这一处改不了。刷新页面再试'); return; }
+      var changed = val.trim() && val !== quote;
+      if (!changed && !noteVal.trim()) { toast('没改字也没写说明：写点修改意见吧'); return; }
+      item = { type: 'edit', doc: S.doc.id, sec: S.sec.title, p: c.p, prefix: norm(b.__raw).slice(0, 24), quote: quote, text: noteVal, newText: changed ? val : '' };
     } else {
+      if (!val.trim()) { toast('先写点什么'); return; }
       item = { type: 'comment', doc: S.doc.id, sec: S.sec.title, p: c.p, prefix: norm(b.__raw).slice(0, 24), quote: c.quote || '', text: val };
     }
     composing = true;
     var btn = $('#composerSubmit');
     var label = btn.textContent;
     btn.setAttribute('aria-disabled', 'true');
-    btn.textContent = item.type === 'edit' ? '保存中…' : '发表中…';
+    btn.textContent = item.type === 'edit' ? '提交中…' : '发表中…';
     Store.addItem(item).then(function (added) {
       S.items.push(added);
       S.compose = null;
@@ -1631,7 +1806,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
         var bub = S.blocks[item.p].querySelector('.bubble');
         if (bub) { bub.classList.remove('is-lit'); void bub.offsetWidth; bub.classList.add('is-lit'); }
       }
-      toast(item.type === 'edit' ? '改字已记下，作者写稿时会合并' : '已发表');
+      toast(item.type === 'edit' ? '修改意见已记下，作者写稿时会看' : item.type === 'chapter' ? '章评已发表' : '评价已发表');
     }).catch(function (err) { toast('没发出去：' + err.message); }).then(function () {
       composing = false;
       btn.removeAttribute('aria-disabled');
@@ -1782,10 +1957,10 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     scheduleState();
   }
 
-  /* ---------- 首页 ---------- */
+  /* ---------- 我的书架（首页） ---------- */
 
   function showHome() {
-    S.doc = null; S.sec = null; S.active = null; S.compose = null; S.find = null;
+    S.doc = null; S.sec = null; S.active = null; S.compose = null; S.find = null; S.bookId = null;
     if (location.hash && location.hash !== '#/') { S.suppressHash = true; location.hash = '/'; }
     $('#doc').hidden = true;
     $('#setup').hidden = true;
@@ -1796,65 +1971,44 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     $('#readProgressBar').style.width = '0%';
     renderHome();
     renderToc();
-    $('#crumb').replaceChildren(el('b', { text: S.lib.title }));
+    $('#crumb').replaceChildren(el('b', { text: '我的书架' }));
     renderCounts();
     setRail(false);
     hideSelbar();
     window.scrollTo(0, 0);
   }
 
-  function sectionOf(docId, title) {
-    var doc = S.lib.docs.filter(function (d) { return d.id === docId; })[0];
-    if (!doc || !doc.sections.length) return null;
-    return doc.sections.filter(function (s) { return s.title === title; })[0] || doc.sections[0];
-  }
-
   function renderHome() {
-    var chapters = chapterDocs();
-    var count = 0, chars = 0;
-    chapters.forEach(function (d) { count += d.sections.length; chars += d.chars; });
-    var stats = el('div', { class: 'home-stats' }, [
-      el('span', null, [el('b', { text: String(count) }), ' 章']),
-      el('span', null, [el('b', { text: fmtNum(chars) }), ' 字']),
-      el('span', null, [el('b', { text: String(S.items.length) }), ' 条评论和改字'])
-    ]);
-    var actions = el('div', { class: 'home-actions' });
-    var go = function (docId, secId, opt) { return function () { openDoc(docId, secId, opt || {}); }; };
-    var resumed = false;
-    if (S.progress) {
-      var rs = sectionOf(S.progress.doc, S.progress.sec);
-      if (rs) {
-        resumed = true;
-        var cont = el('button', { type: 'button', class: 'btn btn-primary' }, '接着上次读 · ' + rs.title);
-        cont.addEventListener('click', go(S.progress.doc, rs.id, { p: S.progress.p, ratio: S.progress.ratio }));
-        actions.appendChild(cont);
-      }
-    }
-    var first = chapters[0] && chapters[0].sections[0];
-    if (first) {
-      var fromStart = el('button', { type: 'button', class: 'btn' }, resumed ? '从头读' : '开始读 · ' + first.title);
-      fromStart.addEventListener('click', go(chapters[0].id, first.id));
-      actions.appendChild(fromStart);
-    }
-    var recent = el('section', { class: 'home-recent' }, el('h2', { text: '稿子' }));
-    var list = el('ul', { class: 'recent-list' });
-    S.lib.docs.slice().sort(function (a, b) { return b.mtimeMs - a.mtimeMs; }).slice(0, 6).forEach(function (d) {
-      var s = d.sections[0];
-      var btn = el('button', { type: 'button' }, [
-        el('span', { class: 'recent-title', text: d.title + (s && d.sections.length === 1 ? ' · ' + s.title : '') }),
-        el('span', { class: 'recent-when', text: fmtWhen(new Date(d.mtimeMs).toISOString()) })
+    var books = bookList();
+    var grid = el('div', { class: 'shelf-grid' });
+    books.forEach(function (book) {
+      var total = book.chapters.length;
+      var read = bookReadCount(book);
+      var resumed = S.progress && S.progress.doc && book.docs.some(function (d) { return d.id === S.progress.doc; });
+      var pct = total ? Math.round((read / total) * 100) : 0;
+      var badge = book.kind === 'novel' ? '小说' : book.kind === 'import' ? '导入' : '资料';
+      var cover = el('div', { class: 'book-cover' }, [
+        el('span', { class: 'bl', text: '灯下' }),
+        el('span', { class: 'bt', text: book.title }),
+        el('span', { class: 'bd', text: badge })
       ]);
-      btn.addEventListener('click', go(d.id, s ? s.id : '0'));
-      list.appendChild(el('li', null, btn));
+      var sub = resumed ? ('读到 · ' + S.progress.sec) : (read ? ('已读 ' + read + '/' + total + ' 章') : ('共 ' + total + ' 章 · 未读'));
+      var card = el('button', { type: 'button', class: 'book-card', 'data-kind': book.kind, 'aria-label': book.title + '，' + sub }, [
+        cover,
+        el('span', { class: 'book-title', text: book.title }),
+        el('span', { class: 'book-sub', text: sub }),
+        el('span', { class: 'book-prog', 'aria-hidden': 'true' }, el('i', { style: 'width:' + pct + '%' }))
+      ]);
+      card.addEventListener('click', function () { openBook(book.id); });
+      grid.appendChild(card);
     });
-    recent.appendChild(list);
-
+    var totalChap = 0, totalRead = 0;
+    books.forEach(function (b) { totalChap += b.chapters.length; totalRead += bookReadCount(b); });
     $('#home').replaceChildren(
-      el('p', { class: 'eyebrow', text: '样章 · 作者在写，你在读' }),
-      el('h1', { class: 'home-title', text: S.lib.title }),
-      el('p', { class: 'home-note', text: '暂名' }),
-      el('p', { class: 'home-blurb', text: S.lib.blurb }),
-      stats, actions, recent
+      el('p', { class: 'eyebrow', text: '灯下' }),
+      el('h1', { class: 'home-title', text: '我的书架' }),
+      el('p', { class: 'shelf-note', text: books.length ? ('共 ' + books.length + ' 本 · 已读 ' + totalRead + '/' + totalChap + ' 章 · 点封面进去读') : '书架还是空的' }),
+      grid
     );
   }
 
@@ -1970,7 +2124,11 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     var composer = $('#composer'), ta = $('#composerText');
     composer.addEventListener('submit', function (e) { e.preventDefault(); submitCompose(); });
     $('#composerCancel').addEventListener('click', function () { S.compose = null; renderComposer(); });
-    ta.addEventListener('input', function () { autoGrow(ta); });
+    ta.addEventListener('input', function () { autoGrow(ta); updateComposerCount(); });
+    $$('#composerTypes [data-mode]').forEach(function (b) {
+      b.addEventListener('click', function () { setComposeMode(b.getAttribute('data-mode')); });
+    });
+    setupLongPress();
 
     var selBar = $('#selbar');
     selBar.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -2139,12 +2297,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     renderFoot();
     renderRail();
     if (data.offline) toast('离线：先读的是上次缓存的内容');
-    var h = parseHash();
-    if (h) return openDoc(h.doc, h.sec);
-    if (S.progress) {
-      var rs = sectionOf(S.progress.doc, S.progress.sec);
-      if (rs) return openDoc(S.progress.doc, rs.id, { p: S.progress.p, ratio: S.progress.ratio });
-    }
+    // 每次打开页面都先到「我的书架」，在书架上选一本书进去
     showHome();
   }
 
@@ -2361,6 +2514,52 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     setTimeout(applyNativeInsets, 900);
     window.addEventListener('resize', applyNativeInsets);
     window.addEventListener('orientationchange', function () { setTimeout(applyNativeInsets, 250); });
+  }
+
+  // 长按正文里的一段 → 弹出评论面板写评价 / 修改意见（手机上不会一点就弹输入框）
+  function setupLongPress() {
+    var prose = $('#prose');
+    if (!prose) return;
+    var timer = 0, startBlock = null, sx = 0, sy = 0;
+    function cancel() {
+      if (timer) { clearTimeout(timer); timer = 0; }
+      startBlock = null;
+    }
+    prose.addEventListener('touchstart', function (e) {
+      cancel();
+      if (e.touches.length !== 1) return;
+      var t = e.touches[0], tgt = e.target;
+      if (tgt && tgt.closest && tgt.closest('.bubble, button, a, input, textarea')) return;
+      var blk = tgt && tgt.closest ? tgt.closest('.blk') : null;
+      if (!blk || !prose.contains(blk)) return;
+      var i = Number(blk.getAttribute('data-p'));
+      if (!(i >= 0)) return;
+      sx = t.clientX; sy = t.clientY;
+      startBlock = i;
+      timer = setTimeout(function () {
+        timer = 0;
+        if (startBlock == null) return;
+        var idx = startBlock;
+        startBlock = null;
+        S.suppressClick = true;
+        setTimeout(function () { S.suppressClick = false; }, 600);
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { /* 忽略 */ }
+        setActive(idx, false);
+        startCompose({ kind: 'para', mode: 'review', p: idx, quote: '' });
+      }, 480);
+    }, { passive: true });
+    prose.addEventListener('touchmove', function (e) {
+      if (!timer) return;
+      var t = e.touches[0];
+      if (!t) return;
+      if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) cancel();
+    }, { passive: true });
+    prose.addEventListener('touchend', cancel, { passive: true });
+    prose.addEventListener('touchcancel', cancel, { passive: true });
+    // 手机上屏蔽系统长按菜单（我们自己接管长按）
+    prose.addEventListener('contextmenu', function (e) {
+      try { if (window.matchMedia('(pointer: coarse)').matches) e.preventDefault(); } catch (err) { /* 忽略 */ }
+    });
   }
 
   function boot() {
