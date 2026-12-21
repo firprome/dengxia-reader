@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -123,6 +125,24 @@ jobs:
             --repo "${{ github.repository }}" \
             --title "灯下 v1.0.${{ github.run_number }}" \
             --notes "灯下安卓版 v1.0.${{ github.run_number }}。App 内会提示更新。首次需要先装一次这版（签名已统一，旧的调试版要先卸载）。"
+
+      - name: Commit APK for mirrors (jsDelivr / Pages)
+        run: |
+          # 把安装包放到仓库 apk/dengxia.apk（GitHub Pages 直接用）并打不可变标签 apk-v1.0.N（jsDelivr 镜像源）
+          # 注意：路径过滤里没有 apk/**，这次提交不会再次触发构建
+          mkdir -p apk
+          cp dengxia.apk apk/dengxia.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f apk/dengxia.apk
+          if git diff --cached --quiet; then
+            echo "APK 无变化"
+          else
+            git commit -m "发布 v1.0.${{ github.run_number }} 安装包（镜像用）"
+            git push origin HEAD:main
+          fi
+          git tag -f "apk-v1.0.${{ github.run_number }}"
+          git push origin "refs/tags/apk-v1.0.${{ github.run_number }}" --force
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

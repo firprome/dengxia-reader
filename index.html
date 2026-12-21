@@ -342,6 +342,16 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 /* ---------- 提示 ---------- */
 .toast{position:fixed;z-index:50;left:50%;bottom:28px;transform:translateX(-50%);display:flex;align-items:center;gap:var(--sp-4);max-width:calc(100vw - 32px);padding:10px 16px;border-radius:var(--r-md);background:var(--fg);color:var(--bg);font:500 13px/1.5 var(--font-ui);box-shadow:var(--shadow)}
 .toast button{border:0;padding:2px 0;background:none;color:var(--bg);font:500 13px/1 var(--font-ui);text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+
+/* ---------- 更新进度面板 ---------- */
+.update-panel{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(16px + var(--sab));background:rgba(20,14,6,.42)}
+.update-box{width:min(420px,100%);padding:var(--sp-4);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow)}
+.update-title{margin:0;font:500 15px/1.4 var(--font-ui);color:var(--fg)}
+.update-msg{margin:6px 0 12px;font:400 13px/1.6 var(--font-ui);color:var(--muted);overflow-wrap:anywhere;white-space:pre-line}
+.update-track{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.update-track i{display:block;height:100%;width:0;background:var(--accent);transition:width 160ms linear}
+.update-foot{display:flex;align-items:center;gap:var(--sp-2);margin-top:12px}
+.update-pct{margin-inline-end:auto;font:500 13px/1 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--fg)}
 .visually-hidden{position:absolute !important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 /* ---------- 气泡的两种摆法：有富余宽度时放在段旁的空位里，没有就跟在段末 ---------- */
@@ -594,6 +604,18 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
   </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="update-panel" id="updatePanel" hidden role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+    <div class="update-box">
+      <p class="update-title" id="updateTitle">正在更新</p>
+      <p class="update-msg" id="updateMsg"></p>
+      <div class="update-track" id="updateTrack"><i id="updateFill"></i></div>
+      <div class="update-foot">
+        <span class="update-pct" id="updatePct"></span>
+        <button type="button" class="btn btn-ghost" id="updateClose" hidden>关闭</button>
+        <button type="button" class="btn btn-primary" id="updateRetry" hidden>重试</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -2171,6 +2193,8 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     $('#updateBtn').addEventListener('click', function () {
       if (updateInfo) startUpdate(); else checkUpdate(true);
     });
+    $('#updateRetry').addEventListener('click', function () { updatePanelHide(); startUpdate(); });
+    $('#updateClose').addEventListener('click', updatePanelHide);
     // 隐私：一键清掉这台设备上的令牌、缓存、设置（不影响云端数据）
     var clearBtn = $('#clearLocal');
     clearBtn.addEventListener('click', function () {
@@ -2404,7 +2428,18 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       .then(function (rel) {
         var asset = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
         var code = releaseCode(rel.tag_name);
-        updateInfo = asset && code > APP_VERSION ? { code: code, name: rel.tag_name, url: asset.browser_download_url } : null;
+        var tag = String(rel.tag_name || '');
+        var urls = [];
+        if (asset) {
+          // 按顺序试：jsDelivr 国内镜像 → GitHub Pages → GitHub API 附件 → 原 Release 附件
+          urls.push('https://fastly.jsdelivr.net/gh/' + UPDATE_REPO + '@apk-' + tag + '/dengxia.apk');
+          urls.push('https://cdn.jsdelivr.net/gh/' + UPDATE_REPO + '@apk-' + tag + '/dengxia.apk');
+          urls.push('https://gcore.jsdelivr.net/gh/' + UPDATE_REPO + '@apk-' + tag + '/dengxia.apk');
+          urls.push('https://firprome.github.io/dengxia-reader/apk/dengxia.apk');
+          if (asset.id) urls.push('https://api.github.com/repos/' + UPDATE_REPO + '/releases/assets/' + asset.id);
+          if (asset.browser_download_url) urls.push(asset.browser_download_url);
+        }
+        updateInfo = asset && code > APP_VERSION ? { code: code, name: rel.tag_name, url: asset.browser_download_url, urls: urls } : null;
         renderUpdateRow();
         if (updateInfo && !manual) toast('发现新版本 ' + rel.tag_name, '更新', startUpdate);
         else if (manual) toast(updateInfo ? ('发现新版本 ' + rel.tag_name) : '已经是最新版本');
@@ -2412,21 +2447,70 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       })
       .catch(function (err) { if (manual) toast(err.message || '检查更新失败'); return null; });
   }
+  var updating = false, updateSubs = [];
+  function fmtMB(n) { return (Number(n) / 1048576).toFixed(1) + ' MB'; }
+  function clearUpdateSubs() {
+    for (var i = 0; i < updateSubs.length; i++) {
+      try { if (updateSubs[i] && updateSubs[i].remove) updateSubs[i].remove(); } catch (e) { /* 忽略 */ }
+    }
+    updateSubs = [];
+  }
+  function updatePanelShow(title, msg, pct, opts) {
+    opts = opts || {};
+    var panel = $('#updatePanel');
+    panel.hidden = false;
+    text($('#updateTitle'), title || '正在更新');
+    text($('#updateMsg'), msg || '');
+    $('#updateTrack').hidden = !!opts.hideBar;
+    if (typeof pct === 'number' && pct >= 0) {
+      $('#updateFill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+      text($('#updatePct'), pct + '%');
+    } else {
+      $('#updatePct').textContent = '';
+    }
+    $('#updateRetry').hidden = !opts.retry;
+    $('#updateClose').hidden = !opts.close;
+  }
+  function updatePanelHide() { $('#updatePanel').hidden = true; }
   function startUpdate() {
-    if (!updateInfo) return;
+    if (!updateInfo || updating) return;
     var plug = updatePlugin();
     if (!plug) { toast('这个安装包里没有更新组件，请从网页或 GitHub 下载新版'); return; }
-    var btn = $('#updateBtn');
-    btn.setAttribute('aria-disabled', 'true');
-    toast('正在下载 ' + updateInfo.name + ' …');
-    plug.downloadAndInstall({ url: updateInfo.url }).then(function () {
-      btn.removeAttribute('aria-disabled');
+    var info = updateInfo;
+    var urls = info.urls && info.urls.length ? info.urls : [info.url];
+    updating = true;
+    updatePanelShow('正在更新到 ' + info.name, '正在连接下载源…', 0, { retry: false, close: false });
+    clearUpdateSubs();
+    var host = '';
+    try {
+      if (typeof plug.addListener === 'function') {
+        updateSubs.push(plug.addListener('source', function (ev) {
+          if (!updating || !ev) return;
+          host = ev.host || '';
+          var via = ev.count > 1 ? '（下载源 ' + (Number(ev.index || 0) + 1) + '/' + ev.count + '）' : '';
+          updatePanelShow('正在更新到 ' + info.name, '正在从 ' + host + ' 下载…' + via, 0, { retry: false, close: false });
+        }));
+        updateSubs.push(plug.addListener('progress', function (ev) {
+          if (!updating || !ev) return;
+          var pct = typeof ev.percent === 'number' && ev.percent >= 0 ? ev.percent : 0;
+          var msg = (host ? '正在从 ' + host + ' 下载 ' : '正在下载 ') + (ev.total > 0 ? (fmtMB(ev.received || 0) + ' / ' + fmtMB(ev.total)) : fmtMB(ev.received || 0));
+          updatePanelShow('正在更新到 ' + info.name, msg, pct, { retry: false, close: false });
+        }));
+      }
+    } catch (e) { /* 忽略 */ }
+    plug.downloadAndInstall({ urls: urls }).then(function () {
+      updating = false;
+      updatePanelShow('正在更新到 ' + info.name, '下载完成，正在打开系统安装器…', 100, { retry: false, close: false });
       updateInfo = null;
       renderUpdateRow();
-      toast('下载完了，按系统提示点「安装」');
+      setTimeout(function () { updatePanelHide(); }, 1400);
+      toast('按系统提示点「安装」即可');
     }).catch(function (err) {
-      btn.removeAttribute('aria-disabled');
-      toast((err && err.message) ? err.message : '更新失败');
+      updating = false;
+      var msg = (err && err.message) ? err.message : '更新失败';
+      updatePanelShow('更新失败', msg + '\n检查网络后可以点「重试」。', 0, { retry: true, close: true, hideBar: true });
+    }).then(function () {
+      clearUpdateSubs();
     });
   }
   function initUpdate() {

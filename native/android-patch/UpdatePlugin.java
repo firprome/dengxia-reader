@@ -16,15 +16,20 @@ import androidx.core.content.FileProvider;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import org.json.JSONArray;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 灯下 · 安卓原生小插件：
- * - 应用内更新：从 GitHub Releases 下载新 APK，然后交给系统安装器（只许 https + GitHub 域名，最多 5 跳）；
+ * - 应用内更新：按顺序试多个下载源（jsDelivr 镜像 / GitHub Pages / GitHub Releases），边下边报进度，下完交给系统安装器；
+ *   只允许 https，且域名必须在白名单里，最多跳转 6 次；
  * - 全面屏适配：读系统栏 / 挖孔的安全区尺寸（CSS px），按主题深浅切状态栏、导航栏图标颜色。
  */
 @CapacitorPlugin(name = "DengxiaUpdate")
@@ -86,7 +91,11 @@ public class UpdatePlugin extends Plugin {
                 || h.equals("api.github.com")
                 || h.equals("objects.githubusercontent.com")
                 || h.equals("release-assets.githubusercontent.com")
-                || h.endsWith(".githubusercontent.com");
+                || h.endsWith(".githubusercontent.com")
+                || h.equals("firprome.github.io")
+                || h.equals("cdn.jsdelivr.net")
+                || h.equals("fastly.jsdelivr.net")
+                || h.equals("gcore.jsdelivr.net");
     }
 
     private static URL safeUrl(URL base, String raw) throws Exception {
@@ -97,54 +106,128 @@ public class UpdatePlugin extends Plugin {
         return url;
     }
 
+    private void emitProgress(long received, long total, int pct) {
+        try {
+            JSObject d = new JSObject();
+            d.put("received", received);
+            d.put("total", total);
+            d.put("percent", pct);
+            getActivity().runOnUiThread(() -> notifyListeners("progress", d));
+        } catch (Exception e) {
+            // 汇报进度失败不影响下载
+        }
+    }
+
+    // 从单个地址下载到 out；成功返回字节数，失败抛异常
+    private long downloadOne(String raw, File out, int index, int count) throws Exception {
+        URL cur = safeUrl(null, raw);
+        HttpURLConnection conn = null;
+        for (int hop = 0; ; hop++) {
+            if (hop > 6) throw new Exception("跳转次数太多");
+            HttpURLConnection c = (HttpURLConnection) cur.openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(7000);
+            c.setReadTimeout(60000);
+            c.setRequestProperty("User-Agent", "DengxiaUpdater");
+            if (cur.getHost().equalsIgnoreCase("api.github.com") && cur.getPath().contains("/releases/assets/")) {
+                c.setRequestProperty("Accept", "application/octet-stream");
+            }
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = c.getHeaderField("Location");
+                c.disconnect();
+                if (loc == null) throw new Exception("跳转地址缺失");
+                cur = safeUrl(cur, loc);
+                continue;
+            }
+            if (code != 200) {
+                c.disconnect();
+                throw new Exception("HTTP " + code);
+            }
+            conn = c;
+            break;
+        }
+        try {
+            JSObject meta = new JSObject();
+            meta.put("index", index);
+            meta.put("count", count);
+            meta.put("host", cur.getHost());
+            getActivity().runOnUiThread(() -> notifyListeners("source", meta));
+        } catch (Exception e) {
+            // 忽略
+        }
+        long total = 0;
+        long expected = conn.getContentLengthLong();
+        long lastEmit = 0;
+        int lastPct = -1;
+        try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                fos.write(buf, 0, n);
+                total += n;
+                long now = System.currentTimeMillis();
+                if (now - lastEmit > 200) {
+                    if (expected > 0) {
+                        int pct = (int) Math.min(99, total * 100 / expected);
+                        if (pct > lastPct) {
+                            lastPct = pct;
+                            lastEmit = now;
+                            emitProgress(total, expected, pct);
+                        }
+                    } else {
+                        lastEmit = now;
+                        emitProgress(total, 0, -1);
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect();
+        }
+        if (total < 1024 * 100) throw new Exception("下载的文件太小，不像安装包");
+        return total;
+    }
+
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
-        final String raw = call.getString("url");
-        if (raw == null) {
+        final List<String> urls = new ArrayList<>();
+        try {
+            JSONArray list = call.getArray("urls");
+            if (list != null) {
+                for (int i = 0; i < list.length(); i++) {
+                    String s = list.optString(i, null);
+                    if (s != null && !s.isEmpty()) urls.add(s);
+                }
+            }
+        } catch (Exception e) {
+            // 忽略，后面再看单地址
+        }
+        String single = call.getString("url");
+        if (urls.isEmpty() && single != null) urls.add(single);
+        if (urls.isEmpty()) {
             call.reject("缺少下载地址");
             return;
         }
         new Thread(() -> {
-            HttpURLConnection conn = null;
             try {
-                URL cur = safeUrl(null, raw);
-                for (int hop = 0; ; hop++) {
-                    if (hop > 5) throw new Exception("跳转次数太多");
-                    HttpURLConnection c = (HttpURLConnection) cur.openConnection();
-                    c.setInstanceFollowRedirects(false);
-                    c.setConnectTimeout(15000);
-                    c.setReadTimeout(60000);
-                    c.setRequestProperty("User-Agent", "DengxiaUpdater");
-                    int code = c.getResponseCode();
-                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                        String loc = c.getHeaderField("Location");
-                        c.disconnect();
-                        if (loc == null) throw new Exception("跳转地址缺失");
-                        cur = safeUrl(cur, loc);
-                        continue;
-                    }
-                    if (code != 200) {
-                        c.disconnect();
-                        throw new Exception("下载失败（HTTP " + code + "）");
-                    }
-                    conn = c;
-                    break;
-                }
                 File dir = new File(getContext().getExternalFilesDir(null), "apk");
                 if (!dir.exists() && !dir.mkdirs()) throw new Exception("没法创建下载目录");
                 File out = new File(dir, "dengxia.apk");
-                long total = 0;
-                try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
-                    byte[] buf = new byte[65536];
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        fos.write(buf, 0, n);
-                        total += n;
+                Exception lastErr = null;
+                boolean ok = false;
+                for (int i = 0; i < urls.size(); i++) {
+                    try {
+                        downloadOne(urls.get(i), out, i, urls.size());
+                        ok = true;
+                        break;
+                    } catch (Exception e) {
+                        lastErr = e;
                     }
-                } finally {
-                    conn.disconnect();
                 }
-                if (total < 1024 * 100) throw new Exception("下载的文件太小，不像安装包");
+                if (!ok) {
+                    String why = lastErr == null ? "未知原因" : lastErr.getMessage();
+                    throw new Exception("所有下载源都连不上（最后一条：" + why + "）");
+                }
                 Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", out);
                 Intent it = new Intent(Intent.ACTION_VIEW);
                 it.setDataAndType(uri, "application/vnd.android.package-archive");
@@ -158,8 +241,7 @@ public class UpdatePlugin extends Plugin {
                     }
                 });
             } catch (Exception e) {
-                if (conn != null) conn.disconnect();
-                call.reject("更新失败：" + e.getMessage());
+                call.reject(e.getMessage());
             }
         }).start();
     }
