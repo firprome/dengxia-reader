@@ -1731,6 +1731,16 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     if (meta) meta.setAttribute('content', META_COLORS[s.theme] || META_COLORS.paper);
     var tb = $('#themeBtn');
     if (tb) tb.setAttribute('aria-label', s.theme === 'lamp' ? '切换到浅色' : '切换到深色');
+    // 安卓 App：状态栏 / 导航栏图标颜色跟着主题深浅走
+    if (isNativeApp()) {
+      var plug = updatePlugin();
+      if (plug && typeof plug.setBars === 'function') {
+        try {
+          var p = plug.setBars({ dark: s.theme === 'lamp' });
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        } catch (e) { /* 忽略 */ }
+      }
+    }
     if (s.theme && s.theme !== 'lamp') { try { localStorage.setItem('dengxia.lastLight', s.theme); } catch (e) { /* 隐私模式 */ } }
     try { localStorage.setItem('dengxia.settings', JSON.stringify(s)); } catch (e) { /* 隐私模式 */ }
   }
@@ -2275,6 +2285,84 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     }).catch(function () { renderUpdateRow(); });
   }
 
+  /* ---------- 全面屏手势：安全区、返回手势、左右滑动翻章 ---------- */
+
+  function applyNativeInsets() {
+    var plug = updatePlugin();
+    if (!plug || typeof plug.getInsets !== 'function') return;
+    try {
+      plug.getInsets().then(function (r) {
+        if (!r) return;
+        ['top', 'bottom', 'left', 'right'].forEach(function (k) {
+          var v = Number(r[k]);
+          if (isFinite(v) && v >= 0) html.style.setProperty('--sa' + k[0], Math.round(v) + 'px');
+        });
+      }).catch(function () {});
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function appPluginApi() {
+    var C = window.Capacitor;
+    if (!C) return null;
+    try { if (C.Plugins && C.Plugins.App) return C.Plugins.App; } catch (e) { /* 忽略 */ }
+    try { if (typeof C.registerPlugin === 'function') return C.registerPlugin('App'); } catch (e) { /* 忽略 */ }
+    return null;
+  }
+
+  // 系统返回手势（安卓全面屏从边缘滑回）：先收面板，再回上一级，最后才退出
+  function handleHardwareBack() {
+    var pop = $('#settingsPop');
+    if (!pop.hidden) { pop.hidden = true; $('#settingsBtn').setAttribute('aria-expanded', 'false'); return; }
+    if (S.compose) { S.compose = null; renderComposer(); return; }
+    if (railOpen()) { setRail(false); return; }
+    if (sidebarOpen() && window.innerWidth <= NARROW_SIDEBAR) { setSidebar(false); return; }
+    if (S.doc) { showHome(); return; }
+    var app = appPluginApi();
+    if (app && typeof app.exitApp === 'function') { try { app.exitApp(); } catch (e) { /* 忽略 */ } }
+  }
+
+  // 阅读页左右滑动翻章（避开屏幕左右边缘，留给系统返回手势；避开按钮和选中的文字）
+  function setupSwipe() {
+    var docEl = $('#doc');
+    if (!docEl) return;
+    var sx = 0, sy = 0, st = 0, tracking = false;
+    docEl.addEventListener('touchstart', function (e) {
+      tracking = false;
+      if (e.touches.length !== 1) return;
+      var t = e.touches[0];
+      if (t.clientX < 28 || t.clientX > window.innerWidth - 28) return;
+      var tgt = e.target;
+      if (tgt && tgt.closest && tgt.closest('button, a, input, textarea, .bubble, .selbar')) return;
+      tracking = true; sx = t.clientX; sy = t.clientY; st = Date.now();
+    }, { passive: true });
+    docEl.addEventListener('touchend', function (e) {
+      if (!tracking) return;
+      tracking = false;
+      if (e.changedTouches.length !== 1) return;
+      var t = e.changedTouches[0];
+      var dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
+      if (dt > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      try { if (window.getSelection && String(window.getSelection())) return; } catch (err) { /* 忽略 */ }
+      if (railOpen() && window.innerWidth <= NARROW_RAIL) return;
+      var nav = $$('#pager .btn');
+      if (dx < 0) { if (nav[1]) nav[1].click(); }
+      else if (nav[0]) nav[0].click();
+    }, { passive: true });
+  }
+
+  function setupNativeGestures() {
+    if (!isNativeApp()) return;
+    var app = appPluginApi();
+    if (app && typeof app.addListener === 'function') {
+      try { app.addListener('backButton', function () { handleHardwareBack(); }); } catch (e) { /* 忽略 */ }
+    }
+    applyNativeInsets();
+    setTimeout(applyNativeInsets, 300);
+    setTimeout(applyNativeInsets, 900);
+    window.addEventListener('resize', applyNativeInsets);
+    window.addEventListener('orientationchange', function () { setTimeout(applyNativeInsets, 250); });
+  }
+
   function boot() {
     try {
       var saved = JSON.parse(localStorage.getItem('dengxia.settings') || 'null');
@@ -2282,7 +2370,9 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     } catch (e) { /* 本地存储不可用 */ }
 
     bindUI();
+    setupSwipe();
     initUpdate();
+    setupNativeGestures();
     Store.init().then(function (data) {
       if (data.needSetup) { showSetup(); return; }
       applyBootData(data);

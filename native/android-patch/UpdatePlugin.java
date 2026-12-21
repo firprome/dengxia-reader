@@ -1,13 +1,20 @@
 package __PKG__;
 
 import android.content.Intent;
+import android.graphics.Insets;
 import android.net.Uri;
+import android.os.Build;
+import android.view.View;
+import android.view.WindowInsets;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import androidx.core.content.FileProvider;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -16,11 +23,61 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * 灯下 · 应用内更新：从 GitHub Releases 下载新 APK，然后交给系统安装器。
- * 只允许 https 且域名必须是 GitHub 相关的几个，最多跳转 5 次。
+ * 灯下 · 安卓原生小插件：
+ * - 应用内更新：从 GitHub Releases 下载新 APK，然后交给系统安装器（只许 https + GitHub 域名，最多 5 跳）；
+ * - 全面屏适配：读系统栏 / 挖孔的安全区尺寸（CSS px），按主题深浅切状态栏、导航栏图标颜色。
  */
 @CapacitorPlugin(name = "DengxiaUpdate")
 public class UpdatePlugin extends Plugin {
+
+    @PluginMethod
+    public void getInsets(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                View root = getActivity().getWindow().getDecorView();
+                WindowInsets wi = root.getRootWindowInsets();
+                int top = 0, bottom = 0, left = 0, right = 0;
+                if (wi != null) {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        Insets i = wi.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                        top = i.top;
+                        bottom = i.bottom;
+                        left = i.left;
+                        right = i.right;
+                    } else {
+                        top = wi.getSystemWindowInsetTop();
+                        bottom = wi.getSystemWindowInsetBottom();
+                        left = wi.getSystemWindowInsetLeft();
+                        right = wi.getSystemWindowInsetRight();
+                    }
+                }
+                float d = getContext().getResources().getDisplayMetrics().density;
+                JSObject ret = new JSObject();
+                ret.put("top", Math.round(top / d));
+                ret.put("bottom", Math.round(bottom / d));
+                ret.put("left", Math.round(left / d));
+                ret.put("right", Math.round(right / d));
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setBars(PluginCall call) {
+        boolean dark = Boolean.TRUE.equals(call.getBoolean("dark"));
+        getActivity().runOnUiThread(() -> {
+            try {
+                WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getActivity().getWindow(), getActivity().getWindow().getDecorView());
+                c.setAppearanceLightStatusBars(!dark);
+                c.setAppearanceLightNavigationBars(!dark);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
+    }
 
     private static boolean allowedHost(String host) {
         if (host == null) return false;
