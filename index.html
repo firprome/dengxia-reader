@@ -2762,7 +2762,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     });
   }
 
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !isNativeApp()) {
     navigator.serviceWorker.register('./sw.js').catch(function () { /* 不要紧 */ });
   }
 
