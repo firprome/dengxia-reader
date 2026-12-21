@@ -1,6 +1,8 @@
 package __PKG__;
 
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -188,9 +190,29 @@ public class UpdatePlugin extends Plugin {
         return total;
     }
 
+    // 镜像可能有缓存：读一下刚下好的 APK 的 versionCode，比目标旧就丢掉换下一个源
+    private void checkFresh(File apk, int expectCode) throws Exception {
+        if (expectCode <= 0) return;
+        PackageInfo pi = null;
+        try {
+            PackageManager pm = getContext().getPackageManager();
+            if (Build.VERSION.SDK_INT >= 33) {
+                pi = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.PackageInfoFlags.of(0));
+            } else {
+                pi = pm.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            }
+        } catch (Exception e) {
+            return; // 解析不了就不拦，交给系统安装器校验
+        }
+        if (pi == null) return;
+        long vc = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+        if (vc < expectCode) throw new Exception("镜像还是旧版（" + vc + " < " + expectCode + "）");
+    }
+
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
         final List<String> urls = new ArrayList<>();
+        final int expectCode = call.getData().optInt("code", 0);
         try {
             JSONArray list = call.getArray("urls");
             if (list != null) {
@@ -218,6 +240,7 @@ public class UpdatePlugin extends Plugin {
                 for (int i = 0; i < urls.size(); i++) {
                     try {
                         downloadOne(urls.get(i), out, i, urls.size());
+                        checkFresh(out, expectCode);
                         ok = true;
                         break;
                     } catch (Exception e) {

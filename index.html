@@ -2431,11 +2431,16 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
         var tag = String(rel.tag_name || '');
         var urls = [];
         if (asset) {
-          // 按顺序试：jsDelivr 国内镜像 → GitHub Pages → GitHub API 附件 → 原 Release 附件
+          // 按顺序试：GitHub Pages（国内可直连、仓库里 apk/dengxia.apk 永远是最新，带 ?v= 防止旧缓存）
+          // → jsDelivr 国内镜像（标签版不可变，main 版兜底，旧版会被原生层按 versionCode 拒绝）
+          // → GitHub API 附件（api.github.com 可连，会跳到 release-assets.githubusercontent.com）→ 原 Release 附件
+          urls.push('https://firprome.github.io/dengxia-reader/apk/dengxia.apk?v=' + encodeURIComponent(tag));
           urls.push('https://fastly.jsdelivr.net/gh/' + UPDATE_REPO + '@apk-' + tag + '/dengxia.apk');
           urls.push('https://cdn.jsdelivr.net/gh/' + UPDATE_REPO + '@apk-' + tag + '/dengxia.apk');
           urls.push('https://gcore.jsdelivr.net/gh/' + UPDATE_REPO + '@apk-' + tag + '/dengxia.apk');
-          urls.push('https://firprome.github.io/dengxia-reader/apk/dengxia.apk');
+          urls.push('https://fastly.jsdelivr.net/gh/' + UPDATE_REPO + '@main/apk/dengxia.apk');
+          urls.push('https://cdn.jsdelivr.net/gh/' + UPDATE_REPO + '@main/apk/dengxia.apk');
+          urls.push('https://gcore.jsdelivr.net/gh/' + UPDATE_REPO + '@main/apk/dengxia.apk');
           if (asset.id) urls.push('https://api.github.com/repos/' + UPDATE_REPO + '/releases/assets/' + asset.id);
           if (asset.browser_download_url) urls.push(asset.browser_download_url);
         }
@@ -2498,7 +2503,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
         }));
       }
     } catch (e) { /* 忽略 */ }
-    plug.downloadAndInstall({ urls: urls }).then(function () {
+    plug.downloadAndInstall({ urls: urls, code: info.code }).then(function () {
       updating = false;
       updatePanelShow('正在更新到 ' + info.name, '下载完成，正在打开系统安装器…', 100, { retry: false, close: false });
       updateInfo = null;
