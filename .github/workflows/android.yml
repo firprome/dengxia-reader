@@ -14,6 +14,9 @@ on:
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -37,6 +40,7 @@ jobs:
           mkdir -p app/www
           cp index.html manifest.webmanifest sw.js marked.min.js mammoth.browser.min.js app/www/
           cp -r icons app/www/icons
+          printf '{"code": %s, "name": "1.0.%s"}\n' "${{ github.run_number }}" "${{ github.run_number }}" > app/www/version.json
           cp native/package.json native/capacitor.config.json app/
           cd app
           npm install --no-audit --no-fund
@@ -53,15 +57,76 @@ jobs:
             cp "icons/android/ic_launcher_foreground-$d.png" "$RES/mipmap-$d/ic_launcher_foreground.png"
           done
 
-      - name: Build debug APK
+      - name: Patch Android project (update plugin + install permission)
+        run: |
+          MAIN=$(find app/android/app/src/main/java -name MainActivity.java | head -1)
+          DIR=$(dirname "$MAIN")
+          PKG=$(sed -n 's/^package \(.*\);/\1/p' "$MAIN" | head -1 | tr -d '\r')
+          echo "package=$PKG dir=$DIR"
+          sed "s/__PKG__/$PKG/" native/android-patch/UpdatePlugin.java > "$DIR/UpdatePlugin.java"
+          sed "s/__PKG__/$PKG/" native/android-patch/MainActivity.java > "$MAIN"
+          cp native/android-patch/file_paths.xml app/android/app/src/main/res/xml/file_paths.xml
+          python3 - <<'PY'
+          p = 'app/android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          if 'REQUEST_INSTALL_PACKAGES' not in s:
+              s = s.replace('</manifest>', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>')
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+
+      - name: Setup signing + version
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PATH: ${{ runner.temp }}/dengxia.jks
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          python3 - <<'PY'
+          import os
+          p = 'app/android/app/build.gradle'
+          s = open(p, encoding='utf-8').read()
+          run = os.environ.get('GITHUB_RUN_NUMBER', '1')
+          s = s.replace('versionCode 1', 'versionCode %s' % run, 1)
+          s = s.replace('versionName "1.0"', 'versionName "1.0.%s"' % run, 1)
+          sign_lines = [
+              '    signingConfigs {',
+              '        release {',
+              '            storeFile file("%s")' % os.environ['KEYSTORE_PATH'],
+              '            storePassword "%s"' % os.environ['KEYSTORE_PASSWORD'],
+              '            keyAlias "%s"' % os.environ['KEY_ALIAS'],
+              '            keyPassword "%s"' % os.environ['KEY_PASSWORD'],
+              '        }',
+              '    }',
+              ''
+          ]
+          sign = '\n'.join(sign_lines) + '\n'
+          if 'signingConfigs' not in s:
+              s = s.replace('android {', 'android {\n' + sign, 1)
+              s = s.replace('release {\n            minifyEnabled false', 'release {\n            signingConfig signingConfigs.release\n            minifyEnabled false', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+
+      - name: Build release APK
         run: |
           cd app/android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/android/app/build/outputs/apk/release/app-release.apk dengxia.apk
+          gh release create "v1.0.${{ github.run_number }}" dengxia.apk \
+            --repo "${{ github.repository }}" \
+            --title "灯下 v1.0.${{ github.run_number }}" \
+            --notes "灯下安卓版 v1.0.${{ github.run_number }}。App 内会提示更新。首次需要先装一次这版（签名已统一，旧的调试版要先卸载）。"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: dengxia-debug-apk
-          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          path: app/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
