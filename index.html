@@ -325,17 +325,30 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 
 .composer{padding:var(--sp-3) var(--sp-4) calc(var(--sp-4) + var(--sab));border-top:1px solid var(--border);background:var(--surface)}
 .composer-target{margin:0 0 var(--sp-2);font:400 12px/1.6 var(--font-ui);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.composer textarea{display:block;width:100%;min-height:84px;max-height:38vh;resize:vertical;padding:var(--sp-3);border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--fg);font:400 14px/1.75 var(--font-ui)}
+.composer-bar{display:flex;align-items:center;gap:var(--sp-2)}
+.composer textarea{display:block;flex:1 1 auto;min-width:0;width:auto;min-height:84px;max-height:38vh;resize:vertical;padding:var(--sp-3);border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--fg);font:400 14px/1.75 var(--font-ui)}
+.composer textarea::placeholder{color:var(--faint)}
 .composer-foot{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3)}
 .composer-hint{flex:1;font:400 12px/1.5 var(--font-ui);color:var(--faint)}
 .composer-count{font:400 12px/1 var(--font-ui);color:var(--faint);font-variant-numeric:tabular-nums}
 .composer-quote{margin:0 0 var(--sp-2);padding:var(--sp-2) var(--sp-3);border-radius:var(--r-md);background:var(--surface-2);color:var(--muted)}
 .composer-quote-k{display:block;font:500 11px/1.6 var(--font-ui);letter-spacing:.08em;color:var(--faint)}
 .composer-quote-t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:400 13px/1.7 var(--font-body)}
-.composer-types{display:flex;gap:2px;padding:2px;margin:0 0 var(--sp-3);border-radius:var(--r-md);background:var(--surface-2)}
-.composer-types button{flex:1;height:32px;border:0;border-radius:7px;background:transparent;color:var(--muted);font:500 13px/1 var(--font-ui);cursor:pointer}
+.composer-types{display:flex;flex:0 0 auto;gap:2px;padding:2px;margin:0;border-radius:var(--r-md);background:var(--surface-2)}
+.composer-types button{flex:0 0 auto;height:36px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--muted);font:500 12px/1 var(--font-ui);cursor:pointer;white-space:nowrap}
 .composer-types button[aria-pressed="true"]{background:var(--bg);color:var(--fg)}
 .composer-note{display:block;width:100%;margin-top:var(--sp-2);height:38px;padding:0 var(--sp-3);border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);color:var(--fg);font:400 14px/1 var(--font-ui)}
+/* 收起时：一行栏 —— 最左边选评价/修改意见，右边是输入条；点输入条才聚焦展开并弹键盘 */
+.composer:not(.is-open){padding-top:var(--sp-2);padding-bottom:calc(var(--sp-3) + var(--sab))}
+.composer:not(.is-open) .composer-target,
+.composer:not(.is-open) .composer-quote,
+.composer:not(.is-open) .composer-note,
+.composer:not(.is-open) .composer-foot{display:none !important}
+.composer:not(.is-open) textarea{height:42px;min-height:42px;max-height:42px;padding:10px var(--sp-3);line-height:20px;resize:none;overflow:hidden;font:400 14px/20px var(--font-ui)}
+.composer.is-open .composer-bar{display:block}
+.composer.is-open .composer-bar .composer-types{display:flex;margin:0 0 var(--sp-3)}
+.composer.is-open .composer-bar .composer-types button{flex:1;height:32px;padding:0;font-size:13px}
+.composer.is-open .composer-bar textarea{width:100%}
 .para-actions{display:flex;gap:var(--sp-2);margin:0 0 var(--sp-3)}
 .para-actions .btn{flex:1}
 
@@ -414,7 +427,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 </style>
 </head>
 <body>
-<div class="app" id="app" data-sidebar="open" data-rail="closed">
+<div class="app" id="app" data-sidebar="closed" data-rail="closed">
 
   <aside class="sidebar" id="sidebar" aria-label="目录与搜索">
     <header class="brand">
@@ -588,11 +601,13 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
         <span class="composer-quote-k">原文</span>
         <span class="composer-quote-t" id="composerQuoteText"></span>
       </div>
-      <div class="composer-types" id="composerTypes" role="group" aria-label="评论种类" hidden>
-        <button type="button" data-mode="suggest" aria-pressed="false">修改意见</button>
-        <button type="button" data-mode="review" aria-pressed="true">评价</button>
+      <div class="composer-bar">
+        <div class="composer-types" id="composerTypes" role="group" aria-label="评论种类" hidden>
+          <button type="button" data-mode="review" aria-pressed="true">评价</button>
+          <button type="button" data-mode="suggest" aria-pressed="false">修改意见</button>
+        </div>
+        <textarea id="composerText" rows="1" placeholder="写评价…"></textarea>
       </div>
-      <textarea id="composerText" rows="3"></textarea>
       <input type="text" id="composerNote" class="composer-note" placeholder="说明 / 理由（可不填）" maxlength="200" autocomplete="off" hidden>
       <div class="composer-foot">
         <span class="composer-hint">Ctrl + Enter 发表</span>
@@ -1570,13 +1585,22 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     }
     var list = itemsAt(S.active).sort(byTime);
     body.appendChild(el('p', { class: 'anchor-quote', text: S.blocks[S.active].__raw }));
-    var acts = el('div', { class: 'para-actions' }, [
-      el('button', { type: 'button', class: 'btn', text: '写评价' }),
-      el('button', { type: 'button', class: 'btn', text: '写修改意见' })
-    ]);
-    acts.children[0].addEventListener('click', function () { startCompose({ kind: 'para', mode: 'review', p: S.active, quote: '' }); });
-    acts.children[1].addEventListener('click', function () { startCompose({ kind: 'para', mode: 'suggest', p: S.active, quote: '' }); });
-    body.appendChild(acts);
+    // 已经点开这一段的评论框时，底下有「一行栏」（评价/修改意见 + 输入条），这里就不重复放两个大按钮
+    if (!(S.compose && S.compose.kind === 'para' && S.compose.p === S.active)) {
+      var acts = el('div', { class: 'para-actions' }, [
+        el('button', { type: 'button', class: 'btn', text: '写评价' }),
+        el('button', { type: 'button', class: 'btn', text: '写修改意见' })
+      ]);
+      acts.children[0].addEventListener('click', function () {
+        if (S.compose && S.compose.kind === 'para' && S.compose.p === S.active) setComposeMode('review');
+        else startCompose({ kind: 'para', mode: 'review', p: S.active, quote: '' });
+      });
+      acts.children[1].addEventListener('click', function () {
+        if (S.compose && S.compose.kind === 'para' && S.compose.p === S.active) setComposeMode('suggest');
+        else startCompose({ kind: 'para', mode: 'suggest', p: S.active, quote: '' });
+      });
+      body.appendChild(acts);
+    }
     if (!list.length) body.appendChild(el('p', { class: 'rail-empty', text: '这一段还没有评论。' }));
     list.forEach(function (it) { body.appendChild(commentNode(it)); });
   }
@@ -1722,6 +1746,8 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       if (c.type === 'chapter') c = { kind: 'chapter' };
       else c = { kind: 'para', mode: c.type === 'edit' ? 'suggest' : 'review', p: c.p, quote: c.quote || '' };
     }
+    // 先进「一行栏」收起态：不聚焦、不弹键盘；用户点输入条时再展开聚焦
+    c.open = false;
     S.compose = c;
     S.tab = c.kind === 'chapter' ? 'sec' : 'para';
     if (c.p != null) {
@@ -1729,18 +1755,28 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       S.active = c.p;
       S.blocks[c.p].classList.add('is-active');
     }
-    setRail(true);
-    renderRail();
     var ta = $('#composerText');
-    ta.value = (c.kind === 'para' && c.mode === 'suggest') ? composeQuote(c) : '';
+    ta.value = '';
+    ta.style.height = '';
     var note = $('#composerNote');
     if (note) note.value = '';
+    setRail(true);
+    renderRail();
+  }
+
+  // 点输入条 → 展开成完整编辑器并聚焦（手机上此时才会弹键盘）
+  function expandCompose() {
+    var c = S.compose;
+    if (!c || c.open) return;
+    c.open = true;
+    var ta = $('#composerText');
+    if (c.kind === 'para' && c.mode === 'suggest' && !ta.value) {
+      ta.value = composeQuote(c);
+      try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { /* 忽略 */ }
+    }
+    renderComposer();
     autoGrow(ta);
     updateComposerCount();
-    setTimeout(function () {
-      ta.focus();
-      if (c.kind === 'para' && c.mode === 'suggest') ta.setSelectionRange(ta.value.length, ta.value.length);
-    }, 60);
   }
 
   function setComposeMode(mode) {
@@ -1749,17 +1785,33 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     var ta = $('#composerText');
     var q = composeQuote(c), cur = ta.value;
     c.mode = mode;
-    if (mode === 'suggest') { if (!cur) ta.value = q; }
-    else if (cur === q) ta.value = '';
-    autoGrow(ta);
+    if (c.open) {
+      if (mode === 'suggest') { if (!cur) ta.value = q; }
+      else if (cur === q) ta.value = '';
+      autoGrow(ta);
+    } else {
+      ta.value = '';
+      ta.style.height = '';
+    }
     renderComposer();
-    ta.focus();
+    if (c.open) {
+      ta.focus();
+      if (mode === 'suggest' && ta.value) {
+        try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { /* 忽略 */ }
+      }
+    }
   }
 
   function renderComposer() {
     var form = $('#composer'), c = S.compose;
     form.hidden = !c;
-    if (!c) return;
+    if (!c) {
+      var idle = $('#composerText');
+      if (idle && document.activeElement === idle) idle.blur();
+      return;
+    }
+    var open = !!c.open;
+    form.classList.toggle('is-open', open);
     var isChapter = c.kind === 'chapter';
     var isSuggest = !isChapter && c.mode === 'suggest';
     text($('#composerTarget'), isChapter ? ('章评 · ' + S.sec.title) : isSuggest ? '修改意见' : '评价');
@@ -1772,7 +1824,10 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       $$('#composerTypes [data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-mode') === c.mode ? 'true' : 'false'); });
     }
     var ta = $('#composerText');
-    ta.setAttribute('placeholder', isSuggest ? '改成…（可以直接改上面这句）' : isChapter ? '读完这章，想说点什么…' : '写点评价…');
+    var hint = open
+      ? (isSuggest ? '改成…（可以直接改上面这句）' : isChapter ? '读完这章，想说点什么…' : '写点评价…')
+      : (isSuggest ? '写修改意见…' : isChapter ? '写章评…' : '写评价…');
+    ta.setAttribute('placeholder', hint);
     ta.setAttribute('maxlength', isSuggest ? '2000' : '500');
     $('#composerNote').hidden = !isSuggest;
     text($('#composerSubmit'), isSuggest ? '提交意见' : '发表');
@@ -2145,7 +2200,8 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 
     var composer = $('#composer'), ta = $('#composerText');
     composer.addEventListener('submit', function (e) { e.preventDefault(); submitCompose(); });
-    $('#composerCancel').addEventListener('click', function () { S.compose = null; renderComposer(); });
+    $('#composerCancel').addEventListener('click', function () { S.compose = null; renderRail(); });
+    ta.addEventListener('focus', function () { expandCompose(); });
     ta.addEventListener('input', function () { autoGrow(ta); updateComposerCount(); });
     $$('#composerTypes [data-mode]').forEach(function (b) {
       b.addEventListener('click', function () { setComposeMode(b.getAttribute('data-mode')); });
@@ -2267,7 +2323,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
         if (railOpen()) { setRail(false); return; }
         if (sidebarOpen() && window.innerWidth <= NARROW_SIDEBAR) { setSidebar(false); return; }
         hideSelbar();
-        if (S.compose) { S.compose = null; renderComposer(); }
+        if (S.compose) { S.compose = null; renderRail(); }
         return;
       }
       if (typing || e.altKey || e.ctrlKey || e.metaKey) {
@@ -2555,7 +2611,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
   function handleHardwareBack() {
     var pop = $('#settingsPop');
     if (!pop.hidden) { pop.hidden = true; $('#settingsBtn').setAttribute('aria-expanded', 'false'); return; }
-    if (S.compose) { S.compose = null; renderComposer(); return; }
+    if (S.compose) { S.compose = null; renderRail(); return; }
     if (railOpen()) { setRail(false); return; }
     if (sidebarOpen() && window.innerWidth <= NARROW_SIDEBAR) { setSidebar(false); return; }
     if (S.doc) { showHome(); return; }
@@ -2661,10 +2717,29 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     setupSwipe();
     initUpdate();
     setupNativeGestures();
+
+    // App / 网页在线模式：有上次缓存就先把书架画出来（不用等网络，也不会先闪出目录 / 导入页面）
+    var showedCached = false;
+    if (location.protocol === 'https:') {
+      try {
+        var cfg0 = Store.loadConfig();
+        var c0 = Store.cacheLoad();
+        if (cfg0 && cfg0.token && c0 && c0.library && c0.library.docs) {
+          Store.mode = 'github';
+          Store.gh = { owner: cfg0.owner || GH_DEFAULT.owner, repo: cfg0.repo || GH_DEFAULT.repo, branch: cfg0.branch || GH_DEFAULT.branch, token: cfg0.token };
+          Store.cache = { library: c0.library, imports: c0.imports || { version: 1, docs: [] }, comments: c0.comments || { version: 1, items: [] }, state: c0.state || {} };
+          Store.offline = true;
+          applyBootData(Store.snapshot());
+          showedCached = true;
+        }
+      } catch (e) { /* 缓存坏了就走正常启动 */ }
+    }
+
     Store.init().then(function (data) {
       if (data.needSetup) { showSetup(); return; }
       applyBootData(data);
     }).catch(function (err) {
+      if (showedCached) { toast('刷新失败：' + (err.message || String(err))); return; }
       if (Store.mode === 'github') showSetup(err.message || String(err));
       else toast('启动失败：' + err.message);
     });
