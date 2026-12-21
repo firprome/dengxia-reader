@@ -1,6 +1,6 @@
 // 灯下 · Service Worker：缓存应用外壳，离线也能打开阅读器
 // 数据（GitHub API / 本机 /api）不在这里缓存——那边由页面自己存一份离线缓存。
-const CACHE = 'dengxia-shell-v2';
+const CACHE = 'dengxia-shell-v3';
 const SHELL = [
   './',
   './index.html',
