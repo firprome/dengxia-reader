@@ -2737,6 +2737,23 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 
     Store.init().then(function (data) {
       if (data.needSetup) { showSetup(); return; }
+      if (showedCached && !$('#doc').hidden) {
+        // 用户已经从缓存书架点进书里了：换上新数据，但不把他弹回书架
+        var st = data.state || {};
+        if (st.settings) S.settings = Object.assign({}, S.settings, st.settings);
+        if ('progress' in st) S.progress = st.progress;
+        if (st.read) S.read = st.read;
+        Store.offline = !!data.offline;
+        S.lib = data.lib;
+        S.items = data.items;
+        applySettings();
+        applyRefreshed();
+        renderToc();
+        renderFoot();
+        renderCounts();
+        renderRail();
+        return;
+      }
       applyBootData(data);
     }).catch(function (err) {
       if (showedCached) { toast('刷新失败：' + (err.message || String(err))); return; }
