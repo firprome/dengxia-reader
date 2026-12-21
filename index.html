@@ -147,11 +147,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .composer-links{margin:0 0 var(--sp-2);min-height:0}
 
 /* ---------- 顶栏 ---------- */
-.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--sp-2);height:calc(var(--topbar-h) + var(--sat));padding:var(--sat) var(--sp-4) 0;background:var(--bg);border-bottom:1px solid var(--border)}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--sp-2);height:calc(var(--topbar-h) + var(--sat));padding:var(--sat) var(--sp-4) 0;background:var(--bg);border-bottom:1px solid var(--border);transition:transform var(--dur) var(--ease)}
+.app[data-topbar="hidden"] .topbar{transform:translateY(-100%)}
 .crumb{flex:1;min-width:0;font:400 13px/1.4 var(--font-ui);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crumb b{font-weight:500;color:var(--fg)}
 .topbar-actions{display:flex;align-items:center;gap:var(--sp-2)}
-.read-progress{position:sticky;top:calc(var(--topbar-h) + var(--sat));z-index:19;height:2px;background:transparent}
+.read-progress{position:sticky;top:calc(var(--topbar-h) + var(--sat));z-index:19;height:2px;background:transparent;transition:top var(--dur) var(--ease)}
+.app[data-topbar="hidden"] .read-progress{top:0}
 .read-progress i{display:block;height:100%;width:0;background:var(--fg);opacity:.6;transition:width var(--dur-fast) linear}
 #menuBtn{display:none}
 #themeBtn .ico-sun{display:none}
@@ -303,7 +305,8 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 .composer-hint{flex:1;font:400 12px/1.5 var(--font-ui);color:var(--faint)}
 
 /* ---------- 提示 ---------- */
-.toast{position:fixed;z-index:50;left:50%;bottom:28px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:10px 16px;border-radius:var(--r-md);background:var(--fg);color:var(--bg);font:500 13px/1.5 var(--font-ui);box-shadow:var(--shadow)}
+.toast{position:fixed;z-index:50;left:50%;bottom:28px;transform:translateX(-50%);display:flex;align-items:center;gap:var(--sp-4);max-width:calc(100vw - 32px);padding:10px 16px;border-radius:var(--r-md);background:var(--fg);color:var(--bg);font:500 13px/1.5 var(--font-ui);box-shadow:var(--shadow)}
+.toast button{border:0;padding:2px 0;background:none;color:var(--bg);font:500 13px/1 var(--font-ui);text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
 .visually-hidden{position:absolute !important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 /* ---------- 气泡的两种摆法：有富余宽度时放在段旁的空位里，没有就跟在段末 ---------- */
@@ -340,6 +343,20 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
   .brand-book{display:none}
   .pager{flex-direction:column;align-items:stretch}
   .pager .btn{max-width:none}
+}
+/* 手机：阅读设置从底下升起来（半屏抽屉），拇指够得着，不跳页 */
+@media (max-width:600px){
+  .settings-pop{top:auto;bottom:0;left:0;right:0;inset-inline:0;width:auto;max-width:none;max-height:82vh;overflow:auto;border-radius:var(--r-lg) var(--r-lg) 0 0;border-bottom:0;padding-bottom:calc(var(--sp-4) + var(--sab))}
+}
+/* 触屏：可点的东西放大到拇指按得准 */
+@media (pointer:coarse){
+  .icon-btn{width:44px;height:44px}
+  .chip-btn{height:40px;padding:0 var(--sp-3)}
+  .toc-item{padding-top:11px;padding-bottom:11px}
+  .toc-doc>summary{padding-top:11px;padding-bottom:11px}
+  .seg button{height:34px;padding:0 14px}
+  .bubble{min-width:24px;height:24px;line-height:22px;padding:0 8px}
+  .cm-actions .icon-btn{width:40px;height:40px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:0s !important;animation-duration:0s !important}
@@ -461,6 +478,10 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       <div class="set-row" id="ghRow" hidden>
         <span class="set-label">书库</span>
         <button type="button" class="anchor-jump" id="ghChange">更换令牌 / 仓库</button>
+      </div>
+      <div class="set-row">
+        <span class="set-label">本机数据</span>
+        <button type="button" class="anchor-jump" id="clearLocal">清除本机缓存与令牌</button>
       </div>
       <p class="set-note">左右方向键翻章，斜杠键搜索，Esc 关面板。设置和进度会自动保存。</p>
     </section>
@@ -608,12 +629,17 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     return nodesFrom('<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>');
   }
   var toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, actionLabel, onAction) {
     var t = $('#toast');
-    text(t, msg);
+    t.replaceChildren(el('span', { text: msg }));
+    if (actionLabel && onAction) {
+      var act = el('button', { type: 'button', text: actionLabel });
+      act.addEventListener('click', function () { t.hidden = true; clearTimeout(toastTimer); onAction(); });
+      t.appendChild(act);
+    }
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+    toastTimer = setTimeout(function () { t.hidden = true; }, actionLabel ? 5000 : 2600);
   }
   function unwrap(r) {
     return r.json().then(function (data) {
@@ -760,6 +786,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     gh: null,
     cache: null,
     sha: {},
+    docCache: {},
     stateTimer: 0,
     stateDirty: false,
     offline: false,
@@ -867,9 +894,18 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       return Promise.resolve(this.snapshot().lib);
     },
     getDoc: function (id) {
-      if (this.mode === 'server') return get('/api/doc?id=' + encodeURIComponent(id)).then(function (d) { return d.doc; });
+      if (this.mode === 'server') {
+        var cache = this.docCache || (this.docCache = {});
+        if (cache[id]) return Promise.resolve(cache[id]);
+        return get('/api/doc?id=' + encodeURIComponent(id)).then(function (d) { cache[id] = d.doc; return d.doc; });
+      }
       var doc = this.snapshot().lib.docs.filter(function (d) { return d.id === id; })[0];
       return doc ? Promise.resolve(doc) : Promise.reject(new Error('找不到这个文档'));
+    },
+    // 后台预取：翻到下一章时不用等
+    prefetchDoc: function (id) {
+      if (this.mode !== 'server') return;
+      this.getDoc(id).catch(function () {});
     },
     search: function (q) {
       if (this.mode === 'server') return get('/api/search?q=' + encodeURIComponent(q));
@@ -892,6 +928,17 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       var prev = this.cache.comments.items.slice();
       this.cache.comments.items = prev.filter(function (it) { return it.id !== id; });
       return this.ghPutFile('comments.json', { version: 1, items: this.cache.comments.items }, '删除评论').then(function () { self.cacheSave(); }).catch(function (err) { self.cache.comments.items = prev; throw err; });
+    },
+    // 撤销删除：把原来那一条原样放回去（编号、时间、回复都保留）
+    restoreItem: function (item) {
+      if (this.mode === 'server') return post('/api/comments', { action: 'add', item: item }).then(function (r) { return r.item; });
+      var self = this;
+      var copy = JSON.parse(JSON.stringify(item));
+      this.cache.comments.items.push(copy);
+      return this.ghPutFile('comments.json', { version: 1, items: this.cache.comments.items }, '撤销删除').then(function () { self.cacheSave(); return copy; }).catch(function (err) {
+        self.cache.comments.items = self.cache.comments.items.filter(function (x) { return x.id !== copy.id; });
+        throw err;
+      });
     },
     saveState: function (patch) {
       if (this.mode === 'server') return post('/api/state', patch).catch(function () {});
@@ -1066,6 +1113,8 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     buildProse();
     renderChapterComments();
     renderPager();
+    prefetchNext();
+    app.setAttribute('data-topbar', 'shown');
     renderCrumb();
     renderToc();
     renderCounts();
@@ -1233,6 +1282,13 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     pager.appendChild(pagerBtn('left', '上一章', prev));
     pager.appendChild(pagerBtn('right', '下一章', next, true));
   }
+  // 后台把下一章取回来（本机模式按文档缓存；在线模式整本已在内存里）
+  function prefetchNext() {
+    var docs = groupOf(S.doc) === 'text' ? chapterDocs() : [S.doc];
+    var di = docs.indexOf(S.doc), si = S.doc.sections.indexOf(S.sec);
+    var nextDoc = si < S.doc.sections.length - 1 ? S.doc : (di > -1 && di < docs.length - 1 ? docs[di + 1] : null);
+    if (nextDoc) Store.prefetchDoc(nextDoc.id);
+  }
   function pagerBtn(dir, label, target, after) {
     var btn = el('button', {
       type: 'button', class: 'btn', 'aria-disabled': target ? null : 'true',
@@ -1291,6 +1347,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
   function sidebarOpen() { return app.getAttribute('data-sidebar') === 'open'; }
   function setRail(open) {
     app.setAttribute('data-rail', open ? 'open' : 'closed');
+    if (open) app.setAttribute('data-topbar', 'shown');
     $('#railBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
     syncGutter();
     syncScrim();
@@ -1468,24 +1525,17 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
   }
 
   function askDelete(btn, it) {
-    if (btn.getAttribute('data-armed') !== '1') {
-      btn.setAttribute('data-armed', '1');
-      btn.className = 'btn btn-ghost';
-      btn.setAttribute('aria-label', '再点一次确认删除');
-      btn.textContent = '再点一次，删掉';
-      setTimeout(function () {
-        if (!btn.isConnected) return;
-        btn.removeAttribute('data-armed');
-        btn.className = 'icon-btn';
-        btn.setAttribute('aria-label', '删除这条');
-        btn.replaceChildren(icon('trash'));
-      }, 3200);
-      return;
-    }
+    // 不打断：删掉后 5 秒内点「撤销」原样恢复
     Store.deleteItem(it.id).then(function () {
       S.items = S.items.filter(function (x) { return x.id !== it.id; });
       afterItemsChanged();
-      toast('已删除');
+      toast('已删除', '撤销', function () {
+        Store.restoreItem(it).then(function (restored) {
+          if (!S.items.some(function (x) { return x.id === restored.id; })) S.items.push(restored);
+          afterItemsChanged();
+          toast('已恢复');
+        }).catch(function (err) { toast('恢复失败：' + err.message); });
+      });
     }).catch(function (err) { toast(err.message); });
   }
 
@@ -1544,9 +1594,10 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     ta.style.height = Math.min(ta.scrollHeight, Math.round(window.innerHeight * 0.38)) + 'px';
   }
 
+  var composing = false;
   function submitCompose() {
     var c = S.compose;
-    if (!c) return;
+    if (!c || composing) return;
     var val = $('#composerText').value.replace(/\s+$/, '');
     if (!val.trim()) { toast('先写点什么'); return; }
     var b = c.p != null ? S.blocks[c.p] : null;
@@ -1561,6 +1612,11 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     } else {
       item = { type: 'comment', doc: S.doc.id, sec: S.sec.title, p: c.p, prefix: norm(b.__raw).slice(0, 24), quote: c.quote || '', text: val };
     }
+    composing = true;
+    var btn = $('#composerSubmit');
+    var label = btn.textContent;
+    btn.setAttribute('aria-disabled', 'true');
+    btn.textContent = item.type === 'edit' ? '保存中…' : '发表中…';
     Store.addItem(item).then(function (added) {
       S.items.push(added);
       S.compose = null;
@@ -1572,7 +1628,11 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
         if (bub) { bub.classList.remove('is-lit'); void bub.offsetWidth; bub.classList.add('is-lit'); }
       }
       toast(item.type === 'edit' ? '改字已记下，作者写稿时会合并' : '已发表');
-    }).catch(function (err) { toast(err.message); });
+    }).catch(function (err) { toast('没发出去：' + err.message); }).then(function () {
+      composing = false;
+      btn.removeAttribute('aria-disabled');
+      btn.textContent = label;
+    });
   }
 
   /* ---------- 划选 ---------- */
@@ -1716,6 +1776,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     $('#doc').hidden = true;
     $('#setup').hidden = true;
     $('#home').hidden = false;
+    app.setAttribute('data-topbar', 'shown');
     html.setAttribute('data-kind', 'home');
     syncGutter();
     $('#readProgressBar').style.width = '0%';
@@ -1840,10 +1901,21 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
         var oldMtime = S.doc ? S.doc.mtimeMs : 0;
         lastLib = newLib;
         S.lib = snap.lib;
+        Store.docCache = {};
         renderToc();
         renderFoot();
         var now = S.lib.docs.filter(function (d) { return S.doc && d.id === S.doc.id; })[0];
-        if (now && now.mtimeMs > oldMtime) toast('作者更新了稿子，按 F5 刷新就能看到');
+        if (now && S.doc && now.mtimeMs > oldMtime && S.sec) {
+          // 当前章被作者改过了：原地换新内容，不丢读到的位置
+          Store.getDoc(now.id).then(function (fresh) {
+            var freshSec = S.sec && fresh.sections.filter(function (s) { return s.title === S.sec.title; })[0];
+            if (!freshSec || !S.sec || freshSec.html === S.sec.html) return;
+            var ratio = html.scrollHeight - window.innerHeight > 0 ? window.scrollY / (html.scrollHeight - window.innerHeight) : 0;
+            S.doc = fresh; S.sec = freshSec; S.active = null; S.compose = null;
+            renderDoc({ ratio: ratio, focus: false });
+            toast('稿子有更新，已刷新当前章');
+          }).catch(function () {});
+        }
       }
       return before;
     }).catch(function () {});
@@ -1906,6 +1978,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     function toggleSettings(open) {
       pop.hidden = open === null ? !pop.hidden : !open;
       settingsBtn.setAttribute('aria-expanded', pop.hidden ? 'false' : 'true');
+      if (!pop.hidden) app.setAttribute('data-topbar', 'shown');
     }
     settingsBtn.addEventListener('click', function (e) { e.stopPropagation(); toggleSettings(null); });
     document.addEventListener('click', function (e) {
@@ -1922,6 +1995,24 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
       pop.hidden = true;
       settingsBtn.setAttribute('aria-expanded', 'false');
       showSetup();
+    });
+    // 隐私：一键清掉这台设备上的令牌、缓存、设置（不影响云端数据）
+    var clearBtn = $('#clearLocal');
+    clearBtn.addEventListener('click', function () {
+      if (clearBtn.getAttribute('data-armed') !== '1') {
+        clearBtn.setAttribute('data-armed', '1');
+        clearBtn.textContent = '再点一次：清除并刷新';
+        setTimeout(function () {
+          if (!clearBtn.isConnected) return;
+          clearBtn.removeAttribute('data-armed');
+          clearBtn.textContent = '清除本机缓存与令牌';
+        }, 3200);
+        return;
+      }
+      try {
+        ['dengxia.gh', 'dengxia.cache.v2', 'dengxia.settings', 'dengxia.themePicked', 'dengxia.lastLight'].forEach(function (k) { localStorage.removeItem(k); });
+      } catch (e) { /* 隐私模式 */ }
+      location.reload();
     });
 
     var importBtn = $('#importBtn'), importInput = $('#importInput');
@@ -1950,10 +2041,22 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
         });
     });
 
+    var lastY = window.scrollY;
     window.addEventListener('scroll', function () {
       if (ticking) return;
       ticking = true;
-      requestAnimationFrame(function () { ticking = false; hideSelbar(); track(); });
+      requestAnimationFrame(function () {
+        ticking = false;
+        hideSelbar();
+        track();
+        // 沉浸阅读：往下读的时候把顶栏收起来，往上滑或者回到顶部再露出来
+        var y = window.scrollY;
+        var reading = !$('#doc').hidden && pop.hidden && !railOpen();
+        if (!reading || y <= 140) app.setAttribute('data-topbar', 'shown');
+        else if (y > lastY + 2) app.setAttribute('data-topbar', 'hidden');
+        else if (y < lastY - 2) app.setAttribute('data-topbar', 'shown');
+        lastY = y;
+      });
     }, { passive: true });
 
     document.addEventListener('keydown', function (e) {
@@ -2033,6 +2136,7 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
     $('#doc').hidden = true; $('#home').hidden = true;
     var box = $('#setup');
     box.hidden = false;
+    app.setAttribute('data-topbar', 'shown');
     $('#crumb').replaceChildren(el('b', { text: '连接书库' }));
     setRail(false);
     hideSelbar();
