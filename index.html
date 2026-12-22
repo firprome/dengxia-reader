@@ -509,7 +509,8 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
       <div class="set-row">
         <span class="set-label" id="lblTheme">主题</span>
         <div class="seg" role="group" aria-labelledby="lblTheme" id="segTheme">
-          <button type="button" data-v="paper" aria-pressed="true">纸</button>
+          <button type="button" data-v="auto" aria-pressed="true">跟随系统</button>
+          <button type="button" data-v="paper" aria-pressed="false">纸</button>
           <button type="button" data-v="sepia" aria-pressed="false">米黄</button>
           <button type="button" data-v="lamp" aria-pressed="false">灯下</button>
         </div>
@@ -787,6 +788,19 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     var hex = Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
     return Date.now().toString(36) + hex;
   }
+  // 评论按编号去重，保持原顺序（旧版本 bug 可能把同一条写进本地缓存两次）
+  function dedupeComments(arr) {
+    var out = [], seen = {};
+    (arr || []).forEach(function (it) {
+      if (!it) return;
+      if (it.id != null) {
+        if (seen[it.id]) return;
+        seen[it.id] = 1;
+      }
+      out.push(it);
+    });
+    return out;
+  }
 
   // 浏览器里的 md 渲染 / 拆节 / 纯文本：和 server.js 同一套规则，用于离线导入
   function stripTags(html) {
@@ -999,27 +1013,34 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
       });
     },
     cacheLoad: function () {
+      var self = this;
       return idbGet(IDB_KEY).then(function (v) {
-        if (v && v.library && v.library.docs) return v;
+        if (v && v.library && v.library.docs) return self.normalizeCache(v);
         var legacy = null;
         try { legacy = JSON.parse(localStorage.getItem('dengxia.cache.v2') || 'null'); } catch (e) { legacy = null; }
         if (!legacy || !legacy.library || !legacy.library.docs) return null;
         // 旧版把整库塞在 localStorage 里：搬一次就删掉，把配额腾出来
         return idbPut(IDB_KEY, legacy).then(function () {
           try { localStorage.removeItem('dengxia.cache.v2'); } catch (e) { /* 忽略 */ }
-          return legacy;
-        }).catch(function () { return legacy; });
+          return self.normalizeCache(legacy);
+        }).catch(function () { return self.normalizeCache(legacy); });
       }).catch(function () {
-        try { return JSON.parse(localStorage.getItem('dengxia.cache.v2') || 'null'); } catch (e) { return null; }
+        try { return self.normalizeCache(JSON.parse(localStorage.getItem('dengxia.cache.v2') || 'null')); } catch (e) { return null; }
       });
     },
+    // items 必须给调用方一份新数组：之前直接把 cache.comments.items 交出去，
+    // addItem 已经往里加过一次，调用方再 push 一次就成了两条一样的评论
     snapshot: function () {
       var c = this.cache;
       return {
         lib: Object.assign({}, c.library, { docs: c.library.docs.concat((c.imports && c.imports.docs) || []) }),
-        items: (c.comments && c.comments.items) || [],
+        items: dedupeComments((c.comments && c.comments.items) || []),
         state: c.state || {}
       };
+    },
+    normalizeCache: function (v) {
+      if (v && v.comments && Array.isArray(v.comments.items)) v.comments.items = dedupeComments(v.comments.items);
+      return v;
     },
 
     init: function () {
@@ -1088,7 +1109,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
       var self = this;
       var it = { id: newIdClient(), type: item.type, doc: item.doc, sec: item.sec, p: item.p == null ? null : item.p, prefix: item.prefix || '', quote: item.quote || '', text: item.text || '', status: 'open', at: new Date().toISOString(), replies: [] };
       if (item.type === 'edit') it.newText = item.newText || '';
-      this.cache.comments.items.push(it);
+      if (!this.cache.comments.items.some(function (x) { return x.id === it.id; })) this.cache.comments.items.push(it);
       return this.ghPutFile('comments.json', { version: 1, items: this.cache.comments.items }, '评论：' + (it.type === 'edit' ? '改字' : '章评或段评')).then(function () { self.cacheSave(); return it; }).catch(function (err) {
         self.cache.comments.items = self.cache.comments.items.filter(function (x) { return x.id !== it.id; });
         throw err;
@@ -2000,7 +2021,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     btn.setAttribute('aria-disabled', 'true');
     btn.textContent = item.type === 'edit' ? '提交中…' : '发表中…';
     Store.addItem(item).then(function (added) {
-      S.items.push(added);
+      if (!S.items.some(function (x) { return x.id === added.id; })) S.items.push(added);
       S.compose = null;
       S.sel = null;
       hideSelbar();
@@ -2090,10 +2111,34 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
   /* ---------- 阅读设置与进度 ---------- */
 
   var META_COLORS = { paper: '#f7f4ec', sepia: '#efe3cb', lamp: '#1b1815' };
+  function themeQuery() {
+    try { return window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null; } catch (e) { return null; }
+  }
+  function systemPrefersDark() { var q = themeQuery(); return !!(q && q.matches); }
+  function lastLightTheme() {
+    try { var v = localStorage.getItem('dengxia.lastLight'); return (v === 'sepia' || v === 'paper') ? v : 'paper'; } catch (e) { return 'paper'; }
+  }
+  // 设置里的 theme 可以是 paper / sepia / lamp（手动选的），也可以是 auto（跟随系统深浅色）
+  function resolveTheme(theme) {
+    if (theme === 'auto') return systemPrefersDark() ? 'lamp' : lastLightTheme();
+    return (theme === 'lamp' || theme === 'sepia') ? theme : 'paper';
+  }
+  // 以前没有「跟随系统」：没手动选过主题的老设置升级成 auto（浅色那半边沿用原来的纸 / 米黄）
+  function migrateThemeSetting(s) {
+    try {
+      if (!localStorage.getItem('dengxia.themeExplicit') && s.theme !== 'auto') {
+        if (s.theme === 'sepia') localStorage.setItem('dengxia.lastLight', 'sepia');
+        s.theme = 'auto';
+        return true;
+      }
+    } catch (e) { /* 隐私模式 */ }
+    return false;
+  }
   function applySettings() {
     var s = S.settings;
+    var theme = resolveTheme(s.theme);
     invalidateTops();
-    html.setAttribute('data-theme', s.theme);
+    html.setAttribute('data-theme', theme);
     html.setAttribute('data-font', s.font);
     html.setAttribute('data-width', s.width);
     html.setAttribute('data-indent', s.indent ? 'on' : 'off');
@@ -2107,36 +2152,34 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     $('#swIndent').setAttribute('aria-checked', s.indent ? 'true' : 'false');
     text($('.switch-text', $('#swIndent')), s.indent ? '开' : '关');
     var meta = $('#metaTheme');
-    if (meta) meta.setAttribute('content', META_COLORS[s.theme] || META_COLORS.paper);
+    if (meta) meta.setAttribute('content', META_COLORS[theme] || META_COLORS.paper);
     var tb = $('#themeBtn');
-    if (tb) tb.setAttribute('aria-label', s.theme === 'lamp' ? '切换到浅色' : '切换到深色');
+    if (tb) tb.setAttribute('aria-label', theme === 'lamp' ? '切换到浅色' : '切换到深色');
     // 安卓 App：状态栏 / 导航栏图标颜色跟着主题深浅走
     if (isNativeApp()) {
       var plug = updatePlugin();
       if (plug && typeof plug.setBars === 'function') {
         try {
-          var p = plug.setBars({ dark: s.theme === 'lamp' });
+          var p = plug.setBars({ dark: theme === 'lamp' });
           if (p && typeof p.catch === 'function') p.catch(function () {});
         } catch (e) { /* 忽略 */ }
       }
     }
-    if (s.theme && s.theme !== 'lamp') { try { localStorage.setItem('dengxia.lastLight', s.theme); } catch (e) { /* 隐私模式 */ } }
+    if (theme !== 'lamp') { try { localStorage.setItem('dengxia.lastLight', theme); } catch (e) { /* 隐私模式 */ } }
     try { localStorage.setItem('dengxia.settings', JSON.stringify(s)); } catch (e) { /* 隐私模式 */ }
   }
+  // 顶栏的月亮 / 太阳按钮：在浅色和灯下之间手动切；切完就按手动选的主题算
   function toggleDark() {
-    if (html.getAttribute('data-theme') === 'lamp') {
-      var last = 'paper';
-      try { last = localStorage.getItem('dengxia.lastLight') || 'paper'; } catch (e) { /* 隐私模式 */ }
-      setSetting({ theme: last });
-    } else {
-      setSetting({ theme: 'lamp' });
-    }
+    var cur = resolveTheme(S.settings.theme);
+    setSetting({ theme: cur === 'lamp' ? lastLightTheme() : 'lamp' });
   }
   function syncSeg(sel, value) {
     $$(sel + ' [data-v]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === String(value) ? 'true' : 'false'); });
   }
   function setSetting(patch) {
     S.settings = Object.assign({}, S.settings, patch);
+    // 手动选过主题就记住，之后不再被「老设置升级为跟随系统」覆盖
+    if ('theme' in patch) { try { localStorage.setItem('dengxia.themeExplicit', patch.theme); } catch (e) { /* 隐私模式 */ } }
     applySettings();
     scheduleState();
   }
@@ -2366,6 +2409,13 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     $('#railBtn').addEventListener('click', function () { setRail(!railOpen()); });
     $('#railClose').addEventListener('click', function () { setRail(false); });
     $('#themeBtn').addEventListener('click', toggleDark);
+    // 系统深浅色变了：主题设成「跟随系统」时立刻跟着换
+    var schemeQuery = themeQuery();
+    if (schemeQuery) {
+      var onSchemeChange = function () { if (S.settings && S.settings.theme === 'auto') applySettings(); };
+      if (schemeQuery.addEventListener) schemeQuery.addEventListener('change', onSchemeChange);
+      else if (schemeQuery.addListener) schemeQuery.addListener(onSchemeChange);
+    }
     $('#menuBtn').addEventListener('click', function () { setSidebar(!sidebarOpen()); });
     $('#sidebarClose').addEventListener('click', function () { setSidebar(false); });
     $('#scrim').addEventListener('click', function () { setRail(false); setSidebar(false); });
@@ -2453,7 +2503,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
         return;
       }
       try {
-        ['dengxia.gh', 'dengxia.cache.v2', 'dengxia.settings', 'dengxia.themePicked', 'dengxia.lastLight'].forEach(function (k) { localStorage.removeItem(k); });
+        ['dengxia.gh', 'dengxia.cache.v2', 'dengxia.settings', 'dengxia.themePicked', 'dengxia.themeExplicit', 'dengxia.lastLight'].forEach(function (k) { localStorage.removeItem(k); });
       } catch (e) { /* 隐私模式 */ }
       idbDel(IDB_KEY).catch(function () {}).then(function () { location.reload(); });
     });
@@ -2541,7 +2591,11 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
       }, Store.mode === 'github' ? 60000 : 6000);
     })();
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState !== 'hidden') return;
+      if (document.visibilityState !== 'hidden') {
+        // 有的手机 WebView 在后台时不派发深浅色变化事件：回到前台再对一次
+        if (S.settings && S.settings.theme === 'auto') applySettings();
+        return;
+      }
       flushState();                                   // 切走前把设置和进度落盘
       if (Store.mode === 'github') Store.pushState();
     });
@@ -2558,17 +2612,12 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     S.items = data.items;
     seedServerVer();
     var st = data.state || {};
-    S.settings = Object.assign({ theme: 'paper', fontSize: 20, lineHeight: 1.9, width: 'm', font: 'serif', indent: false }, st.settings || {});
+    S.settings = Object.assign({ theme: 'auto', fontSize: 20, lineHeight: 1.9, width: 'm', font: 'serif', indent: false }, st.settings || {});
     S.progress = st.progress || null;
     S.read = st.read || {};
-    try {
-      // 第一次打开：跟随系统的深浅色
-      if (!localStorage.getItem('dengxia.themePicked')) {
-        localStorage.setItem('dengxia.themePicked', '1');
-        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches && S.settings.theme !== 'lamp') S.settings.theme = 'lamp';
-      }
-    } catch (e) { /* 隐私模式 */ }
+    var themeMigrated = migrateThemeSetting(S.settings);
     applySettings();
+    if (themeMigrated) scheduleState();
     $('#setup').hidden = true;
     $('#ghRow').hidden = Store.mode !== 'github';
     setSidebar(window.innerWidth > NARROW_SIDEBAR);
@@ -2925,6 +2974,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
           // 用户已经从缓存书架点进书里了：换上新数据，但不把他弹回书架
           var st = data.state || {};
           if (st.settings) S.settings = Object.assign({}, S.settings, st.settings);
+          migrateThemeSetting(S.settings);
           if ('progress' in st) S.progress = st.progress;
           if (st.read) S.read = st.read;
           Store.offline = !!data.offline;
