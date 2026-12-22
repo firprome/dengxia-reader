@@ -1,12 +1,29 @@
 // 灯下 · Service Worker：缓存应用外壳，离线也能打开阅读器
 // 数据（GitHub API / 本机 /api）不在这里缓存——那边由页面自己存一份离线缓存。
-const CACHE = 'dengxia-shell-v6';
+const CACHE = 'dengxia-shell-v7';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './marked.min.js',
   './mammoth.browser.min.js',
+  // 外壳拆成了样式和脚本（Phase 2 · P2-1），离线也要能取到，缺一个页面就起不来
+  './css/base.css',
+  './css/reading.css',
+  './css/panels.css',
+  './js/main.js',
+  './js/core.js',
+  './js/data.js',
+  './js/store.js',
+  './js/library.js',
+  './js/render.js',
+  './js/comments.js',
+  './js/search.js',
+  './js/settings.js',
+  './js/home.js',
+  './js/events.js',
+  './js/boot.js',
+  './js/platform.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

@@ -9,6 +9,8 @@ on:
       - 'manifest.webmanifest'
       - 'marked.min.js'
       - 'mammoth.browser.min.js'
+      - 'css/**'
+      - 'js/**'
       - 'icons/**'
       - 'native/**'
       - '.github/workflows/android.yml'
@@ -41,6 +43,8 @@ jobs:
         run: |
           mkdir -p app/www
           cp index.html manifest.webmanifest sw.js marked.min.js mammoth.browser.min.js app/www/
+          # 外壳拆出来的样式和脚本（Phase 2 · P2-1）：不打进包里，App 直接白屏
+          cp -r css js app/www/
           cp -r icons app/www/icons
           printf '{"code": %s, "name": "1.0.%s"}\n' "${{ github.run_number }}" "${{ github.run_number }}" > app/www/version.json
           cp native/package.json native/capacitor.config.json app/

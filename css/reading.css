@@ -1,0 +1,148 @@
+/* 灯下 · 阅读设置、正文、首页、我的书架（Phase 2 · P2-1 从 public/index.html 的 <style> 拆出，三段按原顺序加载） */
+/* ---------- 阅读设置 ---------- */
+.settings-pop{position:fixed;z-index:25;top:calc(var(--topbar-h) + var(--sat) - 6px);inset-inline-end:var(--sp-6);width:376px;max-width:calc(100vw - 24px);padding:var(--sp-4) var(--sp-4) var(--sp-3);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:40px}
+.set-label{font:500 13px/1.4 var(--font-ui);letter-spacing:.02em}
+.seg{display:flex;gap:2px;padding:2px;border-radius:var(--r-md);background:var(--surface-2)}
+.seg button{height:28px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--muted);font:500 13px/1 var(--font-ui);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg)}
+/* 设置里的滑块：左边一条轨道，右边一个读数；手机上整行拉满，拇指拖得动 */
+.set-slider{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-3);flex:1;min-width:0}
+.set-slider input[type=range]{flex:1;min-width:0;max-width:200px;height:28px;margin:0;accent-color:var(--accent);cursor:pointer}
+.set-slider output{flex:none;min-width:78px;text-align:end;font:500 12.5px/1.2 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--muted)}
+.switch{display:inline-flex;align-items:center;gap:var(--sp-2);height:28px;padding:0 10px 0 4px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);cursor:pointer}
+.switch i{width:20px;height:20px;border-radius:50%;background:var(--surface);transition:transform var(--dur-fast) var(--ease)}
+.switch[aria-checked="true"] i{transform:translateX(2px);background:var(--fg)}
+.switch-text{font:500 12px/1 var(--font-ui);color:var(--muted);min-width:14px}
+.set-hint{margin:0 0 var(--sp-2);font-size:12px;line-height:1.5;color:var(--muted)}
+.set-note{margin:var(--sp-3) 0 0;font-size:12px;line-height:1.6;color:var(--muted)}
+
+/* ---------- 正文 ---------- */
+.stage-main{flex:1;min-width:0;outline:none}
+.doc{padding:0 var(--sp-6) var(--sp-12)}
+.doc-head{margin:var(--sp-12) auto var(--sp-8);max-width:min(calc(var(--prose-width) + var(--gutter)),100%)}
+.eyebrow{margin:0 0 var(--sp-3);font:500 12px/1.4 var(--font-ui);letter-spacing:.1em;color:var(--muted)}
+.doc-title{margin:0;font-family:var(--font-display);font-weight:500;font-size:32px;line-height:1.3;letter-spacing:.01em;text-wrap:balance}
+.doc-meta{margin:var(--sp-4) 0 0;font:400 12px/1.6 var(--font-ui);letter-spacing:.02em;color:var(--muted)}
+/* 正文：行宽 = --prose-width（每行约 N 字）；段旁气泡的位置用 padding 留出来，不占字宽 */
+.prose{margin:0 auto;max-width:min(calc(var(--prose-width) + var(--gutter)),100%);padding-inline-end:var(--gutter);font-family:var(--font-body);font-size:var(--prose-size);line-height:var(--prose-leading);color:var(--fg);letter-spacing:.01em;text-align:start;overflow-wrap:break-word}
+html[data-font="sans"] .prose{font-family:var(--font-ui);letter-spacing:0}
+.prose p{margin:0 0 1.15em}
+html[data-indent="on"] .prose p{margin-bottom:.4em;text-indent:2em}
+.prose h2,.prose h3,.prose h4{font-family:var(--font-display);font-weight:500;line-height:1.4;margin:2.2em 0 .8em;letter-spacing:0}
+html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font="sans"] .prose h4{font-family:var(--font-ui)}
+.prose h2{font-size:1.5em}.prose h3{font-size:1.2em}.prose h4{font-size:1.05em}
+.prose blockquote{margin:1.6em 0;padding:.1em 0 .1em 1.2em;border-inline-start:2px solid var(--border);color:var(--muted)}
+.prose blockquote p:last-child{margin-bottom:.6em}
+.prose ul,.prose ol{margin:0 0 1.15em;padding-inline-start:1.6em}
+.prose li{margin:0 0 .55em}
+.prose li ul,.prose li ol{margin:.5em 0 .3em}
+.prose strong{font-weight:600}
+.prose a{color:inherit;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:.2em}
+.prose code{font-family:var(--font-mono);font-size:.82em;background:var(--surface-2);padding:.1em .35em;border-radius:4px}
+.prose pre{margin:1.4em 0;padding:var(--sp-4);border-radius:var(--r-sm);background:var(--surface-2);overflow:auto;font-size:.8em;line-height:1.55}
+.prose pre code{background:none;padding:0}
+.prose table{width:100%;margin:1.4em 0 2em;border-collapse:collapse;font-family:var(--font-ui);font-size:max(13px,.7em);line-height:1.55}
+.prose th,.prose td{padding:8px 10px;border:1px solid var(--border);vertical-align:top;text-align:start}
+.prose th{font-weight:500;background:var(--surface-2)}
+.prose img{max-width:100%;height:auto}
+
+/* 可评论的段落，和段旁的气泡 */
+.blk{position:relative;border-radius:var(--r-sm);transition:background var(--dur-fast) var(--ease)}
+.blk.is-active{background:var(--surface);box-shadow:0 0 0 8px var(--surface)}
+.blk.is-flash{animation:flash 1600ms var(--ease)}
+@keyframes flash{0%,60%{background:var(--surface-2)}100%{background:transparent}}
+.bubble{position:absolute;inset-inline-end:calc(-1 * var(--gutter) + 18px);top:calc((var(--prose-leading) * 1em - 26px) / 2);min-width:26px;height:26px;padding:0 7px;border:1px solid var(--border);border-radius:13px;background:var(--bg);color:var(--faint);font:500 12px/24px var(--font-ui);font-variant-numeric:tabular-nums;text-align:center;cursor:pointer;opacity:0;transition:opacity var(--dur-fast) var(--ease),background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
+.bubble:hover{border-color:var(--fg);color:var(--fg);opacity:1}
+.blk:hover .bubble,.blk.is-active .bubble,.bubble:focus-visible,.bubble[data-has="1"]{opacity:1}
+.bubble[data-has="1"]{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.bubble.is-lit{animation:lit 720ms var(--ease)}
+@keyframes lit{0%{transform:scale(1)}35%{transform:scale(1.38)}100%{transform:scale(1)}}
+.cm-mark{text-decoration:underline;text-decoration-style:dotted;text-decoration-color:var(--muted);text-underline-offset:.2em;cursor:pointer}
+.tag-edit{display:inline-block;margin-inline-end:6px;padding:1px 5px 2px;border:1px solid var(--border);border-radius:4px;font:500 11px/1.3 var(--font-ui);letter-spacing:.06em;color:var(--muted);vertical-align:.14em}
+.diff-del{color:var(--faint);text-decoration:line-through}
+.diff-arrow{color:var(--faint)}
+.diff-ins{text-decoration:underline;text-decoration-style:dotted;text-decoration-color:var(--fg);text-underline-offset:.18em}
+
+/* 章末 */
+.doc-foot{margin:var(--sp-12) auto 0;max-width:min(calc(var(--prose-width) + var(--gutter)),100%)}
+.foot-block{padding:var(--sp-6) 0;border-top:1px solid var(--border)}
+.foot-block h2{margin:0 0 var(--sp-2);font:500 13px/1.5 var(--font-ui);letter-spacing:.04em;color:var(--muted)}
+.foot-hint{margin:0 0 var(--sp-4);font:400 14px/1.7 var(--font-ui);color:var(--muted)}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding-top:var(--sp-6);border-top:1px solid var(--border)}
+.pager .btn{max-width:46%}
+.pager .btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- 首页 ---------- */
+.home{max-width:min(calc(var(--prose-width) + var(--gutter)),100%);margin:0 auto;padding:var(--sp-12) var(--sp-6) var(--sp-12)}
+.home-title{margin:var(--sp-3) 0 0;font-family:var(--font-display);font-weight:500;font-size:48px;line-height:1.2;letter-spacing:.02em}
+.home-note{margin:var(--sp-2) 0 0;font-size:12px;letter-spacing:.04em;color:var(--muted)}
+.home-blurb{margin:var(--sp-8) 0 0;font-family:var(--font-body);font-size:calc(var(--prose-size) * .95);line-height:1.85;color:var(--fg)}
+.home-stats{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-6);margin:var(--sp-6) 0 0;font:400 13px/1.6 var(--font-ui);color:var(--muted);font-variant-numeric:tabular-nums}
+.home-stats b{font-weight:500;color:var(--fg)}
+.home-actions{display:flex;flex-wrap:wrap;gap:var(--sp-3);margin-top:var(--sp-8)}
+.home-recent{margin-top:var(--sp-12);padding-top:var(--sp-6);border-top:1px solid var(--border)}
+.home-recent h2{margin:0 0 var(--sp-3);font:500 12px/1.6 var(--font-ui);letter-spacing:.1em;color:var(--muted)}
+
+/* ---------- 我的书架 ---------- */
+.shelf-note{margin:var(--sp-3) 0 0;font:400 13px/1.7 var(--font-ui);color:var(--muted)}
+.shelf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:var(--sp-8) var(--sp-4);margin-top:var(--sp-8)}
+.book-card{display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:none;text-align:start;cursor:pointer;color:inherit;min-width:0}
+.book-cover{position:relative;aspect-ratio:3/4;border-radius:5px 10px 10px 5px;background-color:var(--cover-bg,#b4501b);background-image:linear-gradient(120deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,0) 42%,rgba(0,0,0,.16) 100%);color:var(--cover-fg,#fff6ea);box-shadow:0 8px 18px rgba(0,0,0,.18),inset 10px 0 14px -10px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px 12px 16px 20px;overflow:hidden;transition:transform var(--dur-fast) var(--ease)}
+.book-card:hover .book-cover{transform:translateY(-2px)}
+.book-card:active .book-cover{transform:translateY(0)}
+.book-cover .bt{writing-mode:vertical-rl;font-family:var(--font-display);font-weight:500;font-size:17px;line-height:1.3;letter-spacing:.1em;max-height:100%;overflow:hidden;text-overflow:ellipsis}
+.book-cover .bl{position:absolute;left:8px;top:10px;writing-mode:vertical-rl;font:500 10px/1 var(--font-ui);letter-spacing:.14em;opacity:.72}
+.book-cover .bd{position:absolute;right:7px;bottom:8px;padding:2px 5px;border-radius:3px;background:rgba(255,255,255,.22);font:500 10px/1.2 var(--font-ui);letter-spacing:.04em}
+.book-card[data-kind="novel"] .book-cover{--cover-bg:#b4501b;--cover-fg:#fff6ea}
+.book-card[data-kind="import"] .book-cover{--cover-bg:#31424b;--cover-fg:#eef0ea}
+.book-card[data-kind="notes"] .book-cover{--cover-bg:#55613f;--cover-fg:#f3f1e2}
+.book-title{margin:2px 0 0;font:500 14px/1.4 var(--font-ui);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book-sub{font:400 12px/1.5 var(--font-ui);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book-prog{height:3px;border-radius:2px;background:var(--border);overflow:hidden}
+.book-prog i{display:block;height:100%;width:0;background:var(--fg);opacity:.65}
+/* 继续阅读：有进度时书架顶上给一个入口 */
+.shelf-continue{display:flex;align-items:center;gap:var(--sp-3);width:100%;max-width:34em;margin-top:var(--sp-6);padding:var(--sp-3) var(--sp-4);border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);color:var(--fg);text-align:start;cursor:pointer}
+.shelf-continue:hover{background:var(--surface-2)}
+.shelf-continue .c-main{flex:1;min-width:0}
+.shelf-continue .c-title{display:block;font:500 14px/1.4 var(--font-ui);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf-continue .c-sub{display:block;margin-top:2px;font:400 12px/1.5 var(--font-ui);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf-continue .c-go{flex:none;font:500 12px/1 var(--font-ui);letter-spacing:.04em;color:var(--accent)}
+/* 章头的书签按钮：一行小字，不抢标题 */
+.doc-bm{margin-top:var(--sp-2);padding:0;border:0;background:none;color:var(--muted);font:400 12px/1.6 var(--font-ui);letter-spacing:.02em;cursor:pointer;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:.16em}
+.doc-bm:hover{color:var(--fg)}
+.doc-bm[aria-pressed="true"]{color:var(--accent);text-decoration-color:var(--accent)}
+/* 书架：在书架里找书 + 书签列表 */
+.shelf-search{max-width:22em;margin-top:var(--sp-6)}
+.shelf-empty{margin:var(--sp-6) 0 0;font-size:13px;line-height:1.7;color:var(--muted)}
+.shelf-bm{margin-top:var(--sp-12);padding-top:var(--sp-6);border-top:1px solid var(--border)}
+.shelf-bm h2{margin:0 0 var(--sp-2);font:500 12px/1.6 var(--font-ui);letter-spacing:.1em;color:var(--muted)}
+.bm-item{display:flex;align-items:flex-start;gap:var(--sp-2);border-bottom:1px solid var(--border)}
+.bm-item:last-child{border-bottom:0}
+.bm-main{flex:1;min-width:0;padding:var(--sp-3) 0;border:0;background:none;text-align:start;cursor:pointer;color:inherit}
+.bm-main:hover .bm-t{color:var(--accent)}
+.bm-t{display:block;font:500 14px/1.5 var(--font-ui);color:var(--fg)}
+.bm-s{display:block;margin-top:2px;font:400 13px/1.6 var(--font-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bm-w{display:block;margin-top:2px;font:400 11px/1.5 var(--font-ui);letter-spacing:.02em;color:var(--faint)}
+.bm-del{flex:none;margin-top:var(--sp-3);padding:4px 8px;border:0;border-radius:4px;background:none;color:var(--faint);font:400 12px/1.4 var(--font-ui);cursor:pointer}
+.bm-del:hover{background:var(--surface-2);color:var(--fg)}
+/* 评论面板空态：一个小图标 + 一句话 */
+.rail-empty svg{display:block;margin:0 auto var(--sp-3);color:var(--faint)}
+.rail-empty p{margin:0}
+/* 启动占位：数据没回来之前不白屏 */
+.boot{margin:0;padding:22vh 0 0;text-align:center;font-family:var(--font-display);font-size:20px;letter-spacing:.4em;text-indent:.4em;color:var(--faint)}
+/* 深色主题下让原生滚动条、输入框也跟着变深 */
+html[data-theme="lamp"]{color-scheme:dark}
+html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
+.toc-book-head{display:flex;align-items:center;padding:var(--sp-2) var(--sp-2) 0}
+.toc-back{border:0;background:none;padding:4px 6px;border-radius:var(--r-sm);font:500 12px/1.4 var(--font-ui);letter-spacing:.04em;color:var(--muted);cursor:pointer}
+.toc-back:hover{background:var(--surface-2);color:var(--fg)}
+.toc-book-title{margin:var(--sp-2) 0 var(--sp-1);padding:0 10px;font:500 13px/1.6 var(--font-display);letter-spacing:.06em;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toc-blurb{margin:var(--sp-4) 10px 0;font:400 12px/1.75 var(--font-body);color:var(--muted)}
+.crumb-link{border:0;background:none;padding:0;color:var(--muted);font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:2px}
+.crumb-link:hover{color:var(--fg)}
+.recent-list{margin:0;padding:0;list-style:none}
+.recent-list button{display:flex;align-items:baseline;gap:var(--sp-3);width:100%;padding:var(--sp-3) 0;border:0;border-bottom:1px solid var(--border);background:none;text-align:start;cursor:pointer}
+.recent-list button:hover .recent-title{color:var(--fg)}
+.recent-title{font:400 15px/1.5 var(--font-body);color:var(--muted)}
+.recent-when{margin-inline-start:auto;font:400 12px/1.5 var(--font-ui);color:var(--faint);white-space:nowrap}
