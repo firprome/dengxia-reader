@@ -56,7 +56,7 @@ jobs:
       - name: Apply app icon
         run: |
           RES=app/android/app/src/main/res
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFFFFF</color>\n</resources>\n' > "$RES/values/ic_launcher_background.xml"
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#1b1815</color>\n</resources>\n' > "$RES/values/ic_launcher_background.xml"
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             cp "icons/android/ic_launcher-$d.png" "$RES/mipmap-$d/ic_launcher.png"
             cp "icons/android/ic_launcher_round-$d.png" "$RES/mipmap-$d/ic_launcher_round.png"
