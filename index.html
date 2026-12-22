@@ -22,7 +22,10 @@
   --font-mono:Consolas,"SF Mono",Menlo,monospace;
   --prose-size:20px;
   --prose-leading:1.9;
-  --prose-width:36em;
+  /* 行宽：用户设的「每行约 N 字」存在 --prose-width-user，--prose-width 默认跟着它走；
+     资料页 / 书架页各自覆盖 --prose-width，不动用户设置 */
+  --prose-width-user:30em;
+  --prose-width:var(--prose-width-user);
   --gutter:76px;
   --sidebar-w:284px;
   --rail-w:372px;
@@ -40,22 +43,31 @@
   --ease:cubic-bezier(.2,.7,.2,1);
 }
 html[data-theme="paper"]{
-  --bg:#f7f4ec;--surface:#fdfbf6;--surface-2:#efe9dc;--fg:#1c1a17;--muted:#5d574d;--faint:#92897c;
+  --bg:#f7f4ec;--surface:#fdfbf6;--surface-2:#efe9dc;--fg:#1c1a17;--muted:#524c44;--faint:#6f685e;
   --border:#e4ddd0;--accent:#b4501b;--on-accent:#fff8ef;
   --shadow:0 8px 28px rgba(40,30,10,.12);
 }
 html[data-theme="sepia"]{
-  --bg:#efe3cb;--surface:#f7edd9;--surface-2:#e5d5b6;--fg:#2b2117;--muted:#655747;--faint:#8a765c;
+  --bg:#efe3cb;--surface:#f7edd9;--surface-2:#e5d5b6;--fg:#2b2117;--muted:#4a4034;--faint:#6b5b47;
   --border:#dacbab;--accent:#9a4212;--on-accent:#fdf3e3;
   --shadow:0 8px 28px rgba(60,40,10,.16);
 }
 html[data-theme="lamp"]{
-  --bg:#1b1815;--surface:#25211d;--surface-2:#312b25;--fg:#ebe3d3;--muted:#b3a896;--faint:#857a6c;
+  --bg:#1b1815;--surface:#25211d;--surface-2:#312b25;--fg:#ebe3d3;--muted:#c0b7a8;--faint:#9b9186;
   --border:rgba(255,255,255,.1);--accent:#e5954f;--on-accent:#241a10;
   --shadow:0 12px 36px rgba(0,0,0,.5);
 }
-html[data-width="s"]{--prose-width:30em}
-html[data-width="l"]{--prose-width:44em}
+/* 高对比：跟着当前主题的深浅走，只把文字和边框拉到最清楚。
+   数值按 WCAG 算过：正文 21:1，次要文字 ≥11:1，按钮文字 ≥7:1 */
+html[data-contrast="on"][data-theme="paper"],
+html[data-contrast="on"][data-theme="sepia"]{
+  --bg:#ffffff;--surface:#ffffff;--surface-2:#f0f0f0;--fg:#000000;--muted:#1a1a1a;--faint:#3a3a3a;
+  --border:#111111;--accent:#a12c00;--on-accent:#ffffff;--shadow:none;
+}
+html[data-contrast="on"][data-theme="lamp"]{
+  --bg:#000000;--surface:#0b0b0b;--surface-2:#1c1c1c;--fg:#ffffff;--muted:#e8e8e8;--faint:#c4c4c4;
+  --border:#e6e6e6;--accent:#ffb24d;--on-accent:#000000;--shadow:none;
+}
 html[data-kind="doc"]{--prose-width:58em;--gutter:0px}
 html[data-kind="home"]{--prose-width:40em}
 
@@ -138,6 +150,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .btn-block{width:100%}
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;padding:0;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--muted);cursor:pointer}
 .icon-btn:hover{background:var(--surface-2);color:var(--fg)}
+#bmTop[aria-pressed="true"]{color:var(--accent)}
+#bmTop[aria-pressed="true"] svg{fill:currentColor}
 .chip-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 var(--sp-3);border:1px solid var(--border);border-radius:17px;background:var(--surface);color:var(--fg);font:500 13px/1 var(--font-ui);letter-spacing:.02em;cursor:pointer}
 .chip-btn:hover{background:var(--surface-2)}
 .chip-btn .count{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--on-accent);font:500 11px/18px var(--font-ui);text-align:center;font-variant-numeric:tabular-nums}
@@ -184,12 +198,15 @@ html[data-theme="lamp"] #themeBtn .ico-moon{display:none}
 .seg{display:flex;gap:2px;padding:2px;border-radius:var(--r-md);background:var(--surface-2)}
 .seg button{height:28px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--muted);font:500 13px/1 var(--font-ui);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg)}
-.stepper{display:flex;align-items:center;gap:var(--sp-1)}
-.stepper output{min-width:40px;text-align:center;font:500 14px/1 var(--font-ui);font-variant-numeric:tabular-nums}
+/* 设置里的滑块：左边一条轨道，右边一个读数；手机上整行拉满，拇指拖得动 */
+.set-slider{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-3);flex:1;min-width:0}
+.set-slider input[type=range]{flex:1;min-width:0;max-width:200px;height:28px;margin:0;accent-color:var(--accent);cursor:pointer}
+.set-slider output{flex:none;min-width:78px;text-align:end;font:500 12.5px/1.2 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--muted)}
 .switch{display:inline-flex;align-items:center;gap:var(--sp-2);height:28px;padding:0 10px 0 4px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);cursor:pointer}
 .switch i{width:20px;height:20px;border-radius:50%;background:var(--surface);transition:transform var(--dur-fast) var(--ease)}
 .switch[aria-checked="true"] i{transform:translateX(2px);background:var(--fg)}
 .switch-text{font:500 12px/1 var(--font-ui);color:var(--muted);min-width:14px}
+.set-hint{margin:0 0 var(--sp-2);font-size:12px;line-height:1.5;color:var(--muted)}
 .set-note{margin:var(--sp-3) 0 0;font-size:12px;line-height:1.6;color:var(--muted)}
 
 /* ---------- 正文 ---------- */
@@ -199,7 +216,8 @@ html[data-theme="lamp"] #themeBtn .ico-moon{display:none}
 .eyebrow{margin:0 0 var(--sp-3);font:500 12px/1.4 var(--font-ui);letter-spacing:.1em;color:var(--muted)}
 .doc-title{margin:0;font-family:var(--font-display);font-weight:500;font-size:32px;line-height:1.3;letter-spacing:.01em;text-wrap:balance}
 .doc-meta{margin:var(--sp-4) 0 0;font:400 12px/1.6 var(--font-ui);letter-spacing:.02em;color:var(--muted)}
-.prose{margin:0 auto;max-width:min(calc(var(--prose-width) + var(--gutter)),100%);font-family:var(--font-body);font-size:var(--prose-size);line-height:var(--prose-leading);color:var(--fg);letter-spacing:.01em;text-align:start;overflow-wrap:break-word}
+/* 正文：行宽 = --prose-width（每行约 N 字）；段旁气泡的位置用 padding 留出来，不占字宽 */
+.prose{margin:0 auto;max-width:min(calc(var(--prose-width) + var(--gutter)),100%);padding-inline-end:var(--gutter);font-family:var(--font-body);font-size:var(--prose-size);line-height:var(--prose-leading);color:var(--fg);letter-spacing:.01em;text-align:start;overflow-wrap:break-word}
 html[data-font="sans"] .prose{font-family:var(--font-ui);letter-spacing:0}
 .prose p{margin:0 0 1.15em}
 html[data-indent="on"] .prose p{margin-bottom:.4em;text-indent:2em}
@@ -282,6 +300,24 @@ html[data-font="sans"] .prose h2,html[data-font="sans"] .prose h3,html[data-font
 .shelf-continue .c-title{display:block;font:500 14px/1.4 var(--font-ui);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shelf-continue .c-sub{display:block;margin-top:2px;font:400 12px/1.5 var(--font-ui);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shelf-continue .c-go{flex:none;font:500 12px/1 var(--font-ui);letter-spacing:.04em;color:var(--accent)}
+/* 章头的书签按钮：一行小字，不抢标题 */
+.doc-bm{margin-top:var(--sp-2);padding:0;border:0;background:none;color:var(--muted);font:400 12px/1.6 var(--font-ui);letter-spacing:.02em;cursor:pointer;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:.16em}
+.doc-bm:hover{color:var(--fg)}
+.doc-bm[aria-pressed="true"]{color:var(--accent);text-decoration-color:var(--accent)}
+/* 书架：在书架里找书 + 书签列表 */
+.shelf-search{max-width:22em;margin-top:var(--sp-6)}
+.shelf-empty{margin:var(--sp-6) 0 0;font-size:13px;line-height:1.7;color:var(--muted)}
+.shelf-bm{margin-top:var(--sp-12);padding-top:var(--sp-6);border-top:1px solid var(--border)}
+.shelf-bm h2{margin:0 0 var(--sp-2);font:500 12px/1.6 var(--font-ui);letter-spacing:.1em;color:var(--muted)}
+.bm-item{display:flex;align-items:flex-start;gap:var(--sp-2);border-bottom:1px solid var(--border)}
+.bm-item:last-child{border-bottom:0}
+.bm-main{flex:1;min-width:0;padding:var(--sp-3) 0;border:0;background:none;text-align:start;cursor:pointer;color:inherit}
+.bm-main:hover .bm-t{color:var(--accent)}
+.bm-t{display:block;font:500 14px/1.5 var(--font-ui);color:var(--fg)}
+.bm-s{display:block;margin-top:2px;font:400 13px/1.6 var(--font-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bm-w{display:block;margin-top:2px;font:400 11px/1.5 var(--font-ui);letter-spacing:.02em;color:var(--faint)}
+.bm-del{flex:none;margin-top:var(--sp-3);padding:4px 8px;border:0;border-radius:4px;background:none;color:var(--faint);font:400 12px/1.4 var(--font-ui);cursor:pointer}
+.bm-del:hover{background:var(--surface-2);color:var(--fg)}
 /* 评论面板空态：一个小图标 + 一句话 */
 .rail-empty svg{display:block;margin:0 auto var(--sp-3);color:var(--faint)}
 .rail-empty p{margin:0}
@@ -420,6 +456,8 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
   .pager{flex-direction:column;align-items:stretch}
   .pager .btn{max-width:none}
 }
+/* 特别窄的屏（≤360）：顶栏放不下第四个按钮，章头那个书签按钮还在 */
+@media (max-width:360px){#bmTop{display:none !important}}
 /* 手机：阅读设置从底下升起来（半屏抽屉），拇指够得着，不跳页 */
 @media (max-width:600px){
   .settings-pop{top:auto;bottom:0;left:0;right:0;inset-inline:0;width:auto;max-width:none;max-height:82vh;overflow:auto;border-radius:var(--r-lg) var(--r-lg) 0 0;border-bottom:0;padding-bottom:calc(var(--sp-4) + var(--sab))}
@@ -433,8 +471,10 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
   .seg button{height:34px;padding:0 14px}
   .bubble{min-width:24px;height:24px;line-height:22px;padding:0 8px}
   .cm-actions .icon-btn{width:40px;height:40px}
-  /* 触屏上不用系统选字：长按一段由我们自己接管（弹出发评价/修改意见的面板） */
+/* 触屏上不用系统选字：长按一段由我们自己接管（弹出发评价/修改意见的面板） */
   .prose .blk{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* 触屏上没有键盘：设置里那句按键提示不显示 */
+  .set-note .keys{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:0s !important;animation-duration:0s !important}
@@ -494,6 +534,9 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
           <span>评论</span>
           <b class="count" id="railCount" hidden>0</b>
         </button>
+        <button type="button" class="icon-btn" id="bmTop" aria-label="加书签" title="加书签" aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h11v16l-5.5-4-5.5 4z"/></svg>
+        </button>
         <button type="button" class="icon-btn" id="themeBtn" aria-label="切换浅色/深色" title="切换浅色/深色">
           <svg class="ico-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></svg>
           <svg class="ico-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -524,31 +567,29 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
       </div>
       <div class="set-row">
         <span class="set-label" id="lblSize">字号</span>
-        <div class="stepper" role="group" aria-labelledby="lblSize">
-          <button type="button" class="icon-btn" id="sizeMinus" aria-label="减小字号">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>
-          </button>
-          <output id="sizeOut" aria-live="polite">20</output>
-          <button type="button" class="icon-btn" id="sizePlus" aria-label="增大字号">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>
-          </button>
+        <div class="set-slider">
+          <input type="range" id="rngSize" min="15" max="28" step="1" value="20" aria-labelledby="lblSize">
+          <output id="sizeOut" for="rngSize">20</output>
         </div>
       </div>
       <div class="set-row">
         <span class="set-label" id="lblLeading">行距</span>
-        <div class="seg" role="group" aria-labelledby="lblLeading" id="segLeading">
-          <button type="button" data-v="1.7" aria-pressed="false">紧</button>
-          <button type="button" data-v="1.9" aria-pressed="true">标准</button>
-          <button type="button" data-v="2.2" aria-pressed="false">松</button>
+        <div class="set-slider">
+          <input type="range" id="rngLeading" min="1.5" max="2.3" step="0.05" value="1.9" aria-labelledby="lblLeading">
+          <output id="leadingOut" for="rngLeading">1.9</output>
         </div>
       </div>
       <div class="set-row">
         <span class="set-label" id="lblWidth">页宽</span>
-        <div class="seg" role="group" aria-labelledby="lblWidth" id="segWidth">
-          <button type="button" data-v="s" aria-pressed="false">窄</button>
-          <button type="button" data-v="m" aria-pressed="true">中</button>
-          <button type="button" data-v="l" aria-pressed="false">宽</button>
+        <div class="set-slider">
+          <input type="range" id="rngWidth" min="24" max="40" step="1" value="30" aria-labelledby="lblWidth">
+          <output id="widthOut" for="rngWidth">每行约 30 字</output>
         </div>
+      </div>
+      <p class="set-hint" id="setHint" hidden>页宽超过 30 字时，行距自动不低于 1.8，读起来不串行。</p>
+      <div class="set-row">
+        <span class="set-label" id="lblContrast">高对比</span>
+        <button type="button" class="switch" id="swContrast" role="switch" aria-checked="false" aria-labelledby="lblContrast"><i></i><span class="switch-text">关</span></button>
       </div>
       <div class="set-row">
         <span class="set-label" id="lblIndent">段首缩进</span>
@@ -566,7 +607,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
         <span class="set-label">本机数据</span>
         <button type="button" class="anchor-jump" id="clearLocal">清除本机缓存与令牌</button>
       </div>
-      <p class="set-note">左右方向键翻章，斜杠键搜索，Esc 关面板。设置和进度会自动保存。</p>
+      <p class="set-note"><span class="keys">左右方向键翻章，斜杠键搜索，Esc 关面板。</span>设置和进度会自动保存。</p>
     </section>
 
     <main class="stage-main" id="stageMain" tabindex="-1">
@@ -578,6 +619,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
           <p class="eyebrow" id="docEyebrow"></p>
           <h1 class="doc-title" id="docTitle"></h1>
           <p class="doc-meta" id="docMeta"></p>
+          <button type="button" class="doc-bm" id="bmBtn" aria-pressed="false">加入书签</button>
         </header>
         <div class="prose" id="prose"></div>
         <footer class="doc-foot">
@@ -660,6 +702,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
   var app = $('#app');
   var NARROW_RAIL = 1100;
   var NARROW_SIDEBAR = 860;
+  var SHEET_RAIL = 860;                    // 和 CSS 里「评论面板变底部抽屉」的断点保持一致
   var NARROW_GUTTER = 1180;                // 视口窄于这个，气泡跟到段末
   var RAIL_GUTTER = 1520;                  // 面板开着时，视口窄于这个，气泡也跟到段末
 
@@ -1628,7 +1671,10 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
       ? nav.book.title + ' · 第 ' + (nav.idx + 1) + ' / ' + nav.book.chapters.length + ' 章'
       : S.doc.title + (S.doc.sections.length > 1 ? ' · ' + (idx + 1) + ' / ' + S.doc.sections.length : ''));
     text($('#docTitle'), S.sec.title);
-    text($('#docMeta'), '约 ' + fmtNum(S.sec.chars) + ' 字，读一遍约 ' + Math.max(1, Math.round(S.sec.chars / 420)) + ' 分钟');
+    var meta = '约 ' + fmtNum(S.sec.chars) + ' 字，读一遍约 ' + Math.max(1, Math.round(S.sec.chars / 420)) + ' 分钟';
+    var readSecs = chapterSeconds();
+    if (readSecs >= 60) meta += ' · 本章已读 ' + fmtSpan(readSecs);
+    text($('#docMeta'), meta);
     buildProse();
     renderChapterComments();
     renderPager();
@@ -1658,6 +1704,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     else if (opt.ratio) window.scrollTo(0, Math.round((html.scrollHeight - window.innerHeight) * opt.ratio));
     else window.scrollTo(0, 0);
     if (opt.focus !== false) $('#stageMain').focus({ preventScroll: true });
+    syncBmBtn();
   }
 
   function renderCrumb() {
@@ -2371,25 +2418,71 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     } catch (e) { /* 隐私模式 */ }
     return false;
   }
+  // 页宽：老设置里是 s / m / l 三档，现在改成一个 24–40 的数（每行约多少字）
+  var WIDTH_PRESET = { s: 26, m: 30, l: 36 };
+  var WIDTH_MIN = 24, WIDTH_MAX = 40, WIDTH_DEFAULT = 30;
+  function widthEmOf(v) {
+    var n = typeof v === 'number' ? v : WIDTH_PRESET[v];
+    if (!Number.isFinite(n)) n = WIDTH_DEFAULT;
+    return Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, Math.round(n)));
+  }
+  // 读进来的设置先规整一遍：老的三档页宽换算成数字，高对比补上默认值
+  function normalizeSettings(s) {
+    s.width = widthEmOf(s.width);
+    s.contrast = !!s.contrast;
+    return s;
+  }
+  // 实际每行能放多少字：量正文的真实行宽（屏幕窄、被卡住时比设置值小）
+  function charsPerLine() {
+    var p = $('#doc .prose .blk');
+    if (!p || $('#doc').hidden) return null;
+    var fs = parseFloat(getComputedStyle(p).fontSize) || 0;
+    var w = p.getBoundingClientRect().width;
+    return fs && w ? Math.max(1, Math.round(w / fs)) : null;
+  }
+  function syncSlider(sel, v) {
+    var el = $(sel);
+    if (el && el.value !== String(v)) el.value = String(v);
+  }
+  function syncWidthOut() {
+    var n = charsPerLine() || widthEmOf(S.settings.width);
+    text($('#widthOut'), '每行约 ' + n + ' 字');
+  }
   function applySettings() {
     var s = S.settings;
     var theme = resolveTheme(s.theme);
+    var widthEm = widthEmOf(s.width);
+    // 页宽超过 30 字时行距不低于 1.8：行太长、字又挤在一起容易串行
+    var chosen = Number(s.lineHeight) || 1.9;
+    var leading = (widthEm > WIDTH_DEFAULT && chosen < 1.8) ? 1.8 : chosen;
     invalidateTops();
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-font', s.font);
-    html.setAttribute('data-width', s.width);
+    html.setAttribute('data-width', String(widthEm));
     html.setAttribute('data-indent', s.indent ? 'on' : 'off');
+    html.setAttribute('data-contrast', s.contrast ? 'on' : 'off');
     html.style.setProperty('--prose-size', s.fontSize + 'px');
-    html.style.setProperty('--prose-leading', String(s.lineHeight));
+    html.style.setProperty('--prose-leading', String(leading));
+    html.style.setProperty('--prose-width-user', widthEm + 'em');
     syncSeg('#segTheme', s.theme);
     syncSeg('#segFont', s.font);
-    syncSeg('#segLeading', String(s.lineHeight));
-    syncSeg('#segWidth', s.width);
+    syncSlider('#rngSize', s.fontSize);
+    syncSlider('#rngLeading', s.lineHeight);
+    syncSlider('#rngWidth', widthEm);
     text($('#sizeOut'), String(s.fontSize));
+    text($('#leadingOut'), String(leading));
+    syncWidthOut();
+    var hint = $('#setHint');
+    if (hint) hint.hidden = leading === chosen;
     $('#swIndent').setAttribute('aria-checked', s.indent ? 'true' : 'false');
     text($('.switch-text', $('#swIndent')), s.indent ? '开' : '关');
+    var sc = $('#swContrast');
+    if (sc) {
+      sc.setAttribute('aria-checked', s.contrast ? 'true' : 'false');
+      text($('.switch-text', sc), s.contrast ? '开' : '关');
+    }
     var meta = $('#metaTheme');
-    if (meta) meta.setAttribute('content', META_COLORS[theme] || META_COLORS.paper);
+    if (meta) meta.setAttribute('content', s.contrast ? (theme === 'lamp' ? '#000000' : '#ffffff') : (META_COLORS[theme] || META_COLORS.paper));
     var tb = $('#themeBtn');
     if (tb) tb.setAttribute('aria-label', theme === 'lamp' ? '切换到浅色' : '切换到深色');
     // 安卓 App：状态栏 / 导航栏图标颜色跟着主题深浅走
@@ -2451,15 +2544,124 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     var max = html.scrollHeight - window.innerHeight;
     var ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
     bar.style.width = (ratio * 100).toFixed(1) + '%';
+    var cur = currentBlockIndex();
+    S.progress = { doc: S.doc.id, sec: S.sec.title, p: cur, ratio: Math.round(ratio * 1000) / 1000, at: new Date().toISOString() };
+    scheduleProgress();
+  }
+
+  /* ---------- 书签与阅读时长（只存本机） ---------- */
+
+  var BM_KEY = 'dengxia.bookmarks', ST_KEY = 'dengxia.stats';
+  // 导入的书多了，封面颜色轮着用，免得一眼看过去全是同一个色
+  var IMPORT_COVERS = [['#31424b', '#eef0ea'], ['#4a3b52', '#f1ecf4'], ['#5b4630', '#f6efe2'], ['#2f4f44', '#e9f2ee'], ['#52343a', '#f6e9ea']];
+
+  function loadBookmarks() {
+    try {
+      var v = JSON.parse(localStorage.getItem(BM_KEY) || '[]');
+      return Array.isArray(v) ? v.filter(function (b) { return b && typeof b.doc === 'string' && typeof b.secId === 'string' && typeof b.key === 'string'; }) : [];
+    } catch (e) { return []; }
+  }
+  function saveBookmarks(list) { try { localStorage.setItem(BM_KEY, JSON.stringify(list.slice(0, 200))); } catch (e) { /* 隐私模式 */ } }
+  function bmKey(docId, secId, p) { return docId + '\u0001' + secId + '\u0001' + p; }
+  // 当前读到第几段：和进度条用同一条线（屏幕 40% 处）
+  function currentBlockIndex() {
     var list = blockTops();
+    if (!list || !list.length) return 0;
     var line = window.scrollY + window.innerHeight * 0.4, cur = 0;
-    // 二分找「最后一个顶边已经过了屏幕 40% 线的段落」
     for (var lo = 0, hi = list.length - 1; lo <= hi;) {
       var mid = (lo + hi) >> 1;
       if (list[mid] <= line) { cur = mid; lo = mid + 1; } else hi = mid - 1;
     }
-    S.progress = { doc: S.doc.id, sec: S.sec.title, p: cur, ratio: Math.round(ratio * 1000) / 1000, at: new Date().toISOString() };
-    scheduleProgress();
+    return cur;
+  }
+  function bmHere() {
+    if (!S.doc || !S.sec || $('#doc').hidden) return null;
+    var p = currentBlockIndex();
+    return { key: bmKey(S.doc.id, S.sec.id, p), doc: S.doc.id, secId: S.sec.id, secTitle: S.sec.title, p: p };
+  }
+  function syncBmBtn() {
+    var here = bmHere();
+    var has = !!here && loadBookmarks().some(function (b) { return b.key === here.key; });
+    var head = $('#bmBtn');
+    if (head) { head.setAttribute('aria-pressed', has ? 'true' : 'false'); text(head, has ? '已加书签' : '加入书签'); }
+    var top = $('#bmTop');
+    if (top) {
+      top.hidden = !here;                        // 只在读书时出现
+      top.setAttribute('aria-pressed', has ? 'true' : 'false');
+      top.setAttribute('aria-label', has ? '去掉书签' : '加书签');
+      top.setAttribute('title', has ? '去掉书签' : '加书签');
+    }
+  }
+  function toggleBookmark() {
+    var here = bmHere();
+    if (!here) return;
+    var list = loadBookmarks();
+    var i = -1;
+    for (var k = 0; k < list.length; k++) if (list[k].key === here.key) { i = k; break; }
+    if (i >= 0) { list.splice(i, 1); toast('书签已去掉'); }
+    else {
+      var blk = S.blocks[here.p];
+      var book = bookOfDoc(here.doc);
+      list.unshift({
+        key: here.key, doc: here.doc, secId: here.secId, secTitle: here.secTitle, p: here.p,
+        bookTitle: book ? book.title : (S.doc.title || ''),
+        snippet: clip(norm(blk ? blk.__raw : ''), 40),
+        at: new Date().toISOString()
+      });
+      toast('已加书签');
+    }
+    saveBookmarks(list);
+    syncBmBtn();
+  }
+  // 书架上的书签：书已经不在库里的不显示
+  function shelfBookmarks() {
+    if (!S.lib) return [];
+    var ids = {};
+    S.lib.docs.forEach(function (d) { ids[d.id] = true; });
+    return loadBookmarks().filter(function (b) { return ids[b.doc]; });
+  }
+
+  function loadStats() {
+    try { var v = JSON.parse(localStorage.getItem(ST_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
+  }
+  function saveStats(s) { try { localStorage.setItem(ST_KEY, JSON.stringify(s)); } catch (e) { /* 隐私模式 */ } }
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function fmtSpan(sec) {
+    sec = Math.round(sec || 0);
+    if (sec < 60) return '不到 1 分钟';
+    if (sec < 3600) return Math.round(sec / 60) + ' 分钟';
+    return (sec / 3600).toFixed(1) + ' 小时';
+  }
+  function chapterSeconds() {
+    if (!S.doc || !S.sec) return 0;
+    var ch = loadStats().ch || {};
+    return ch[secKey(S.doc.id, S.sec.title)] || 0;
+  }
+  // 每 10 秒记一次：只在看得见、正在读书时算；切走再回来不补算离开的那段时间
+  var statLast = Date.now();
+  function statTick() {
+    var now = Date.now();
+    var dt = Math.min(30, Math.round((now - statLast) / 1000));
+    statLast = now;
+    if (dt <= 0 || document.visibilityState !== 'visible') return;
+    if (!S.doc || !S.sec || $('#doc').hidden) return;
+    var st = loadStats();
+    var days = st.days || {}, ch = st.ch || {};
+    var k = todayKey();
+    days[k] = (days[k] || 0) + dt;
+    var ck = secKey(S.doc.id, S.sec.title);
+    ch[ck] = (ch[ck] || 0) + dt;
+    // 控制体积：天数留 400 天，章节留 600 条（读得久的优先留）
+    var dk = Object.keys(days).sort();
+    while (dk.length > 400) delete days[dk.shift()];
+    var cks = Object.keys(ch).sort(function (a, b) { return ch[b] - ch[a]; });
+    while (cks.length > 600) delete ch[cks.pop()];
+    st.days = days; st.ch = ch;
+    st.total = (st.total || 0) + dt;
+    saveStats(st);
   }
 
   /* ---------- 我的书架（首页） ---------- */
@@ -2483,11 +2685,27 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     setRail(false);
     hideSelbar();
     window.scrollTo(0, 0);
+    syncBmBtn();
+  }
+
+  function bookLastRead(book) {
+    var at = 0;
+    book.chapters.forEach(function (c) { var t = S.read[secKey(c.doc, c.title)] || 0; if (t > at) at = t; });
+    if (S.progress && S.progress.doc && S.progress.at && book.docs.some(function (d) { return d.id === S.progress.doc; })) {
+      var t2 = Date.parse(S.progress.at) || 0;
+      if (t2 > at) at = t2;
+    }
+    return at;
   }
 
   function renderHome() {
-    var books = bookList();
+    // 最近读过的排前面；没读过的保持原来的顺序
+    var ordered = bookList().map(function (b, i) { return { b: b, i: i, at: bookLastRead(b) }; });
+    ordered.sort(function (x, y) { return (y.at - x.at) || (x.i - y.i); });
+    var books = ordered.map(function (o) { return o.b; });
     var grid = el('div', { class: 'shelf-grid' });
+    var cards = [];
+    var importN = 0;
     books.forEach(function (book) {
       var total = book.chapters.length;
       var read = bookReadCount(book);
@@ -2506,6 +2724,13 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
         el('span', { class: 'book-sub', text: sub }),
         el('span', { class: 'book-prog', 'aria-hidden': 'true' }, el('i', { style: 'width:' + pct + '%' }))
       ]);
+      if (book.kind === 'import') {
+        var pal = IMPORT_COVERS[importN % IMPORT_COVERS.length];
+        importN++;
+        card.setAttribute('style', '--cover-bg:' + pal[0] + ';--cover-fg:' + pal[1]);
+      }
+      card.__title = book.title;
+      cards.push(card);
       card.addEventListener('click', function () { openBook(book.id); });
       grid.appendChild(card);
     });
@@ -2517,6 +2742,10 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
       note = '共 ' + books.length + ' 本';
       if (novel) note += ' · 小说已读 ' + bookReadCount(novel) + '/' + novel.chapters.length + ' 章';
       note += ' · 点封面进去读';
+    }
+    var stats = loadStats();
+    if ((stats.total || 0) >= 60) {
+      note += ' · 今天读了 ' + fmtSpan((stats.days || {})[todayKey()] || 0) + '，累计 ' + fmtSpan(stats.total);
     }
     var kids = [
       el('p', { class: 'eyebrow', text: '灯下' }),
@@ -2543,7 +2772,45 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
       go.addEventListener('click', function () { openBook(resume.book.id); });
       kids.push(go);
     }
+    // 书多了才需要「在书架里找书」：只过滤书架，不动左边的全文搜索
+    var empty = el('p', { class: 'shelf-empty', text: '没有匹配的书' });
+    empty.hidden = true;
+    if (books.length >= 3) {
+      var sInput = el('input', { type: 'search', id: 'shelfSearch', placeholder: '在书架里找书', autocomplete: 'off', 'aria-label': '在书架里找书' });
+      sInput.addEventListener('input', function () {
+        var q = String(sInput.value || '').replace(/\s+/g, '').toLowerCase();
+        var shown = 0;
+        cards.forEach(function (c) {
+          var hit = !q || String(c.__title || '').replace(/\s+/g, '').toLowerCase().indexOf(q) >= 0;
+          c.hidden = !hit;
+          if (hit) shown++;
+        });
+        empty.hidden = shown > 0;
+      });
+      kids.push(el('label', { class: 'search-field shelf-search' }, sInput));
+    }
     kids.push(grid);
+    kids.push(empty);
+    // 书签：点一条就跳到当时的那一段
+    var bms = shelfBookmarks();
+    if (bms.length) {
+      var box = el('section', { class: 'shelf-bm' }, [el('h2', { text: '书签' })]);
+      bms.slice(0, 20).forEach(function (b) {
+        var main = el('button', { type: 'button', class: 'bm-main' }, [
+          el('span', { class: 'bm-t', text: b.secTitle || '（未命名章节）' }),
+          el('span', { class: 'bm-s', text: b.snippet || '' }),
+          el('span', { class: 'bm-w', text: (b.bookTitle ? b.bookTitle + ' · ' : '') + fmtWhen(b.at) })
+        ]);
+        main.addEventListener('click', function () { openDoc(b.doc, b.secId, { p: b.p }); });
+        var del = el('button', { type: 'button', class: 'bm-del', text: '删除', 'aria-label': '删除这条书签' });
+        del.addEventListener('click', function () {
+          saveBookmarks(loadBookmarks().filter(function (x) { return x.key !== b.key; }));
+          renderHome();
+        });
+        box.appendChild(el('div', { class: 'bm-item' }, [main, del]));
+      });
+      kids.push(box);
+    }
     var frag = document.createDocumentFragment();
     kids.forEach(function (k) { frag.appendChild(k); });
     $('#home').replaceChildren(frag);
@@ -2641,7 +2908,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     var willOpen = open === null ? settingsPop.hidden : !!open;
     settingsPop.hidden = !willOpen;
     settingsBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-    if (willOpen) app.setAttribute('data-topbar', 'shown');
+    if (willOpen) { app.setAttribute('data-topbar', 'shown'); syncWidthOut(); }
   }
 
   /* ---------- 事件 ---------- */
@@ -2649,6 +2916,35 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
   function bindUI() {
     $('#railBtn').addEventListener('click', function () { setRail(!railOpen()); });
     $('#railClose').addEventListener('click', function () { setRail(false); });
+    // 手机上评论面板是从底下升起来的抽屉：按住面板顶部往下拖，拖过一段松手就关掉
+    (function () {
+      var head = $('.rail-head'), panel = $('#rail');
+      var startY = 0, startX = 0, dy = 0, dragging = false;
+      head.addEventListener('touchstart', function (e) {
+        if (window.innerWidth > SHEET_RAIL || !railOpen() || e.touches.length !== 1) return;
+        startY = e.touches[0].clientY; startX = e.touches[0].clientX; dy = 0; dragging = true;
+        panel.style.transition = 'none';
+      }, { passive: true });
+      head.addEventListener('touchmove', function (e) {
+        if (!dragging) return;
+        var t = e.touches[0];
+        dy = t.clientY - startY;
+        // 主要是横着划（切页签）就不当成下拉
+        if (Math.abs(t.clientX - startX) > Math.abs(dy)) { dragging = false; panel.style.transition = ''; panel.style.transform = ''; return; }
+        if (dy < 0) dy = 0;
+        panel.style.transform = 'translateY(' + dy + 'px)';
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+      var end = function () {
+        if (!dragging) return;
+        dragging = false;
+        panel.style.transition = '';
+        panel.style.transform = '';
+        if (dy > 90) setRail(false);
+      };
+      head.addEventListener('touchend', end);
+      head.addEventListener('touchcancel', end);
+    })();
     $('#themeBtn').addEventListener('click', toggleDark);
     // 系统深浅色变了：主题设成「跟随系统」时立刻跟着换
     var schemeQuery = themeQuery();
@@ -2668,6 +2964,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
       invalidateTops();
       syncGutter();
       syncScrim();
+      syncWidthOut();
     });
 
     var brand = $('.brand-text');
@@ -2716,11 +3013,20 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     });
     $$('#segTheme [data-v]').forEach(function (b) { b.addEventListener('click', function () { setSetting({ theme: b.getAttribute('data-v') }); }); });
     $$('#segFont [data-v]').forEach(function (b) { b.addEventListener('click', function () { setSetting({ font: b.getAttribute('data-v') }); }); });
-    $$('#segLeading [data-v]').forEach(function (b) { b.addEventListener('click', function () { setSetting({ lineHeight: Number(b.getAttribute('data-v')) }); }); });
-    $$('#segWidth [data-v]').forEach(function (b) { b.addEventListener('click', function () { setSetting({ width: b.getAttribute('data-v') }); }); });
-    $('#sizeMinus').addEventListener('click', function () { setSetting({ fontSize: Math.max(15, S.settings.fontSize - 1) }); });
-    $('#sizePlus').addEventListener('click', function () { setSetting({ fontSize: Math.min(28, S.settings.fontSize + 1) }); });
+    // 字号 / 行距 / 页宽都是滑块：拖着就改，不用等松手
+    $('#rngSize').addEventListener('input', function () { setSetting({ fontSize: Number(this.value) }); });
+    $('#rngLeading').addEventListener('input', function () { setSetting({ lineHeight: Number(this.value) }); });
+    $('#rngWidth').addEventListener('input', function () { setSetting({ width: Number(this.value) }); });
     $('#swIndent').addEventListener('click', function () { setSetting({ indent: !S.settings.indent }); });
+    $('#swContrast').addEventListener('click', function () { setSetting({ contrast: !S.settings.contrast }); });
+    $('#bmBtn').addEventListener('click', toggleBookmark);
+    $('#bmTop').addEventListener('click', toggleBookmark);
+    // 滚到别处，书签按钮的「已加 / 加入」跟着当前位置变
+    window.addEventListener('scroll', debounce(syncBmBtn, 500), { passive: true });
+    // 阅读时长：看得见才记；切走再回来不补算离开的那段
+    document.addEventListener('visibilitychange', function () { statLast = Date.now(); });
+    window.addEventListener('pagehide', statTick);
+    setInterval(statTick, 10000);
     $('#ghChange').addEventListener('click', function () {
       closeSettings();
       showSetup();
@@ -2744,7 +3050,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
         return;
       }
       try {
-        ['dengxia.gh', 'dengxia.cache.v2', 'dengxia.settings', 'dengxia.themePicked', 'dengxia.themeExplicit', 'dengxia.lastLight'].forEach(function (k) { localStorage.removeItem(k); });
+        ['dengxia.gh', 'dengxia.cache.v2', 'dengxia.settings', 'dengxia.themePicked', 'dengxia.themeExplicit', 'dengxia.lastLight', 'dengxia.bookmarks', 'dengxia.stats'].forEach(function (k) { localStorage.removeItem(k); });
       } catch (e) { /* 隐私模式 */ }
       // IndexedDB 里现在有三类：目录（cache.v3）、旧整库（cache.v2）、单章正文（ch:*）、搜索索引
       idbKeys().then(function (keys) {
@@ -2857,7 +3163,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     S.items = data.items;
     seedServerVer();
     var st = data.state || {};
-    S.settings = Object.assign({ theme: 'auto', fontSize: 20, lineHeight: 1.9, width: 'm', font: 'serif', indent: false }, st.settings || {});
+    S.settings = normalizeSettings(Object.assign({ theme: 'auto', fontSize: 20, lineHeight: 1.9, width: 30, font: 'serif', indent: false, contrast: false }, st.settings || {}));
     S.progress = st.progress || null;
     S.read = st.read || {};
     var themeMigrated = migrateThemeSetting(S.settings);
@@ -2884,6 +3190,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
     setRail(false);
     hideSelbar();
     window.scrollTo(0, 0);
+    syncBmBtn();
     var cfg = Store.loadConfig() || {};
     var repoInput = el('input', { type: 'text', id: 'ghRepoInput', value: (cfg.owner || GH_DEFAULT.owner) + '/' + (cfg.repo || GH_DEFAULT.repo), autocomplete: 'off', spellcheck: 'false' });
     var branchInput = el('input', { type: 'text', id: 'ghBranchInput', value: cfg.branch || GH_DEFAULT.branch, autocomplete: 'off', spellcheck: 'false' });
@@ -3218,7 +3525,7 @@ html[data-theme="paper"],html[data-theme="sepia"]{color-scheme:light}
         if (showedCached && !$('#doc').hidden) {
           // 用户已经从缓存书架点进书里了：换上新数据，但不把他弹回书架
           var st = data.state || {};
-          if (st.settings) S.settings = Object.assign({}, S.settings, st.settings);
+          if (st.settings) S.settings = normalizeSettings(Object.assign({}, S.settings, st.settings));
           migrateThemeSetting(S.settings);
           if ('progress' in st) S.progress = st.progress;
           if (st.read) S.read = st.read;
