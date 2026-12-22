@@ -198,8 +198,8 @@ export function applyRefreshed(diff) {
 
 // 本机模式：先问版本指纹（很小的响应），没变就什么都不拉
 var serverVer = { lib: null, items: null };
-function fetchVersion() {
-  return fetch('/api/version', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+function fetchVersion(signal) {
+  return fetch('/api/version', { credentials: 'same-origin', cache: 'no-store', signal: signal }).then(function (r) {
     if (r.status === 404) return null;               // 旧服务端没有这个接口
     if (!r.ok) throw new Error('版本检查失败（' + r.status + '）');
     return r.json();
@@ -217,10 +217,11 @@ function applyServerRefresh(lib, data) {
   applyRefreshed({ items: !!data, lib: !!lib });
 }
 
-export function refreshItems() {
+// 真正跑一轮刷新；signal 用来取消（页面切走时）
+function runRefresh(signal) {
   if (Store.mode === 'github') {
     if (Store.stateDirty || Store.offline) return Promise.resolve();
-    return Store.refreshGithub().then(function (diff) {
+    return Store.refreshGithub(signal).then(function (diff) {
       if (!diff) return;
       var snap = Store.snapshot();
       S.items = snap.items;
@@ -228,16 +229,41 @@ export function refreshItems() {
       applyRefreshed(diff);
     });
   }
-  return fetchVersion().then(function (v) {
+  return fetchVersion(signal).then(function (v) {
     if (v === null) {
       // 旧服务端：照旧全量拉
-      return Promise.all([get('/api/data'), get('/api/library')]).then(function (r) { applyServerRefresh(r[1], r[0]); });
+      return Promise.all([get('/api/data', { signal: signal }), get('/api/library', { signal: signal })]).then(function (r) { applyServerRefresh(r[1], r[0]); });
     }
     var needLib = v.lib !== serverVer.lib, needItems = v.items !== serverVer.items;
     if (!needLib && !needItems) return;
-    return Promise.all([needLib ? get('/api/library') : null, needItems ? get('/api/data') : null]).then(function (r) {
+    return Promise.all([needLib ? get('/api/library', { signal: signal }) : null, needItems ? get('/api/data', { signal: signal }) : null]).then(function (r) {
       serverVer.lib = v.lib; serverVer.items = v.items;
       applyServerRefresh(r[0], r[1]);
     });
-  }).catch(function () { /* 网络抖一下：下次再说 */ });
+  }).catch(function () { /* 网络抖一下、被取消：下次再说 */ });
+}
+
+// 同一时刻只跑一轮（P2-5）：窗口 focus、轮询、切回前台会连着触发，弱网下不这样做会叠好几轮——
+// 每一轮都重画一遍，还可能让旧结果盖住新结果。已经在跑就直接复用同一个 Promise。
+var refreshInFlight = null;
+var refreshCtl = null;
+var refreshSeq = 0;
+function finishRefresh(mine) {
+  if (mine !== refreshSeq) return;                   // 已经被更新的一轮接管了
+  refreshInFlight = null;
+  refreshCtl = null;
+}
+export function refreshItems() {
+  if (refreshInFlight) return refreshInFlight;
+  var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  var mine = ++refreshSeq;
+  refreshCtl = ctl;
+  var done = runRefresh(ctl ? ctl.signal : undefined).then(function () { finishRefresh(mine); }, function () { finishRefresh(mine); });
+  refreshInFlight = done;
+  return done;
+}
+// 页面切到后台或要关掉时，把在飞的那一轮取消掉（省流量；回来时会自动再查一次）
+export function cancelRefresh() {
+  if (!refreshCtl) return;
+  try { refreshCtl.abort(); } catch (e) { /* 老浏览器没有 abort 也无妨 */ }
 }

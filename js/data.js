@@ -249,11 +249,11 @@ export var Store = {
   },
   // 读一个文件。raw=true 直接拿原文：library.json 以后会超过 1MB，而 contents 的 JSON 形式对大文件只给元数据（content 为空）；
   // 带上 ETag，没变就回 { changed:false }（304 不消耗 API 配额）
-  ghPoll: function (p, raw) {
+  ghPoll: function (p, raw, signal) {
     var self = this, headers = self.ghHeaders();
     if (raw) headers.Accept = 'application/vnd.github.raw';
     if (self.etag[p]) headers['If-None-Match'] = self.etag[p];
-    return fetch(self.ghUrl(p) + '?ref=' + encodeURIComponent(self.gh.branch), { headers: headers, cache: 'no-store' }).then(function (r) {
+    return fetch(self.ghUrl(p) + '?ref=' + encodeURIComponent(self.gh.branch), { headers: headers, cache: 'no-store', signal: signal }).then(function (r) {
       if (r.status === 304) return { changed: false };
       if (r.status === 404) { delete self.etag[p]; return { changed: true, data: null }; }
       if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'GitHub 令牌无效，或没有读取这个仓库的权限（' + r.status + '）' : 'GitHub 读取失败（' + r.status + '）');
@@ -563,11 +563,12 @@ export var Store = {
     }).catch(function () { self.stateDirty = true; });
   },
   // 轮询：带 ETag，没变就是 304（不消耗配额），变了才换缓存。返回 { items, lib } 说明哪边变了，都没变返回 null
-  refreshGithub: function () {
+  // signal（可选）：页面切走时取消在飞的请求；被取消时这里吞掉错误、返回 null，不会把半截数据写进缓存
+  refreshGithub: function (signal) {
     var self = this;
     if (!this.gh || !this.cache || this.offline) return Promise.resolve(null);
     var libPath = this.cache.catalog ? 'catalog.json' : 'library.json';
-    return Promise.all([this.ghPoll('comments.json'), this.ghPoll(libPath, true), this.ghPoll('imports.json')]).then(function (r) {
+    return Promise.all([this.ghPoll('comments.json', false, signal), this.ghPoll(libPath, true, signal), this.ghPoll('imports.json', false, signal)]).then(function (r) {
       var diff = { items: false, lib: false };
       if (r[0].changed && r[0].data) { self.cache.comments = r[0].data; diff.items = true; }
       if (r[1].changed && r[1].data) {

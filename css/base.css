@@ -176,3 +176,7 @@ html[data-theme="lamp"] #themeBtn .ico-moon{display:none}
 .setup-help ol{margin:var(--sp-2) 0 0;padding-inline-start:1.4em}
 .setup-help li{margin-bottom:var(--sp-2)}
 .setup-help code{font-family:var(--font-mono);font-size:.9em;background:var(--surface-2);padding:1px 5px;border-radius:4px;color:var(--fg)}
+
+/* ---------- 切章过渡（P2-4）：整页交叉淡入淡出；默认 250ms 有点拖，收到 180ms ---------- */
+::view-transition-old(root),
+::view-transition-new(root){animation-duration:180ms}

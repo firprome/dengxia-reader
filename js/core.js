@@ -105,7 +105,8 @@ export function unwrap(r) {
     return data;
   });
 }
-export function get(url) { return fetch(url, { credentials: 'same-origin' }).then(unwrap); }
+// opt 可以带 signal（刷新被取消时用），不带就是原来的行为
+export function get(url, opt) { return fetch(url, Object.assign({ credentials: 'same-origin' }, opt || {})).then(unwrap); }
 export function post(url, body) {
   return fetch(url, {
     method: 'POST', credentials: 'same-origin',

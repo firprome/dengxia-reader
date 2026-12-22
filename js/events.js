@@ -7,7 +7,7 @@ import { renderFoot, renderToc } from './library.js';
 import { openDoc, parseHash } from './render.js';
 import { runSearch } from './search.js';
 import { applySettings, closeSettings, flushState, invalidateTops, setSetting, settingsBtn, settingsPop, statReset, statTick, syncBmBtn, syncWidthOut, themeQuery, toggleBookmark, toggleDark, toggleSettings, track } from './settings.js';
-import { refreshItems, seedServerVer, showHome } from './home.js';
+import { cancelRefresh, refreshItems, seedServerVer, showHome } from './home.js';
 import { showSetup } from './boot.js';
 import { checkUpdate, setupLongPress, startUpdate, updateInfo, updatePanelHide } from './platform.js';
 
@@ -251,10 +251,12 @@ export function bindUI() {
       return;
     }
     flushState();                                   // 切走前把设置和进度落盘
+    cancelRefresh();                                // 在飞的那轮刷新取消掉（回来时会自动再查）
     if (Store.mode === 'github') Store.pushState();
   });
   window.addEventListener('pagehide', function () {
     flushState();
+    cancelRefresh();
     if (Store.mode === 'github') Store.pushState();
   });
 }

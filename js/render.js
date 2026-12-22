@@ -20,6 +20,24 @@ function writeHash(docId, secId) {
   location.hash = '/doc/' + encodeURIComponent(docId) + '/' + encodeURIComponent(secId);
 }
 
+// 切章过渡（P2-4）：把整段同步的 DOM 更新包进 startViewTransition，旧章淡出、新章淡入。
+// - 浏览器不支持、或系统开了「减少动态效果」：直接跑，没有动画
+// - 被下一次过渡顶掉时 ready/finished 会 reject：吞掉，别变成未处理异常
+// - 回调里抛错：原来会冒到 openDoc 的 catch 里弹提示，这里自己弹，别让错误静默
+function withViewTransition(fn) {
+  if (typeof document.startViewTransition !== 'function') { fn(); return; }
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { fn(); return; }
+  try {
+    var vt = document.startViewTransition(fn);
+    if (!vt) return;
+    if (vt.updateCallbackDone && vt.updateCallbackDone.catch) {
+      vt.updateCallbackDone.catch(function (err) { toast(err && err.message ? err.message : '这一章没打开成功'); });
+    }
+    if (vt.ready && vt.ready.catch) vt.ready.catch(function () {});
+    if (vt.finished && vt.finished.catch) vt.finished.catch(function () {});
+  } catch (e) { fn(); }
+}
+
 export function openDoc(docId, secId, opt) {
   opt = opt || {};
   return Store.getDoc(docId).then(function (doc) {
@@ -33,7 +51,8 @@ export function openDoc(docId, secId, opt) {
       S.bookId = book ? book.id : null;
       S.active = null; S.sel = null; S.compose = null; S.tab = 'para'; S.find = opt.find || null;
       if (!parseHash() || parseHash().doc !== docId || parseHash().sec !== sec.id) writeHash(docId, sec.id);
-      renderDoc(opt);
+      // renderDoc 是同步的、收尾（目录/评论/滚动/焦点）也都在它里面，所以整段包起来是安全的
+      withViewTransition(function () { renderDoc(opt); });
     });
   }).catch(function (err) { toast(err.message); });
 }
