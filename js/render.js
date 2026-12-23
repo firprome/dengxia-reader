@@ -24,14 +24,14 @@ function writeHash(docId, secId) {
 // - 浏览器不支持、或系统开了「减少动态效果」：直接跑，没有动画
 // - 被下一次过渡顶掉时 ready/finished 会 reject：吞掉，别变成未处理异常
 // - 回调里抛错：原来会冒到 openDoc 的 catch 里弹提示，这里自己弹，别让错误静默
-function withViewTransition(fn) {
+export function withViewTransition(fn, failText) {
   if (typeof document.startViewTransition !== 'function') { fn(); return; }
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { fn(); return; }
   try {
     var vt = document.startViewTransition(fn);
     if (!vt) return;
     if (vt.updateCallbackDone && vt.updateCallbackDone.catch) {
-      vt.updateCallbackDone.catch(function (err) { toast(err && err.message ? err.message : '这一章没打开成功'); });
+      vt.updateCallbackDone.catch(function (err) { toast(err && err.message ? err.message : (failText || '这一章没打开成功')); });
     }
     if (vt.ready && vt.ready.catch) vt.ready.catch(function () {});
     if (vt.finished && vt.finished.catch) vt.finished.catch(function () {});

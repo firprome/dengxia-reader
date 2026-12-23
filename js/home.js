@@ -3,13 +3,20 @@ import { $, S, app, el, fmtWhen, get, html, toast } from './core.js';
 import { Store } from './data.js';
 import { hideSelbar, rebuildSecIndex, renderCounts, renderRail, secKey, setRail, syncGutter } from './comments.js';
 import { bookList, bookReadCount, chapterIndexInBook, renderFoot, renderToc } from './library.js';
-import { decorateBlock, openBook, openDoc, renderChapterComments, renderDoc } from './render.js';
+import { decorateBlock, openBook, openDoc, renderChapterComments, renderDoc, withViewTransition } from './render.js';
 import { IMPORT_COVERS, fmtSpan, invalidateTops, loadBookmarks, loadStats, saveBookmarks, shelfBookmarks, syncBmBtn, todayKey } from './settings.js';
 
 
 /* ---------- 我的书架（首页） ---------- */
 
-export function showHome() {
+// 回书架过渡：用户点回书架或返回键回书架走 180ms 淡入淡出；启动初次进书架传 { silent: true } 直接渲染。
+// 整个 applyHome（含 S.doc 等状态赋值与 DOM 切换）都包在同一个同步过渡回调里，不留「状态已换 DOM 未换」的窗口。
+export function showHome(opt) {
+  if (opt && opt.silent) { applyHome(); return; }
+  withViewTransition(applyHome, '书架没打开成功');
+}
+
+function applyHome() {
   S.doc = null; S.sec = null; S.active = null; S.compose = null; S.find = null; S.bookId = null;
   if (location.hash && location.hash !== '#/') { S.suppressHash = true; location.hash = '/'; }
   $('#doc').hidden = true;
