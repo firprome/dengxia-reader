@@ -37,6 +37,22 @@ function renderUpdateRow() {
   text($('#updateLabel'), '版本 ' + (APP_VERSION ? '1.0.' + APP_VERSION : '—'));
   text($('#updateBtn'), updateInfo ? '更新到 ' + updateInfo.name : '检查更新');
 }
+// 生成按顺序尝试的 APK 下载源（纯函数，方便浏览器测试直接调用）
+export function buildUpdateUrls(repo, tag, asset) {
+  var r = repo || UPDATE_REPO, t = String(tag || '');
+  var urls = [];
+  // 1-2. jsDelivr 不可变镜像标签 apk-<tag>（workflow 在回写 apk/dengxia.apk 提交后才打这个标签，永久 CDN 缓存最划算）：
+  //      文件在仓库的 apk/dengxia.apk 子目录，必须写 /apk/dengxia.apk，绝不能写成根目录 /dengxia.apk（旧版就错在这导致 404）；
+  //      只用直出 200 的 cdn / gcore 两个域：fastly.jsdelivr.net 实测会 301 跳到国内慢的 raw.githubusercontent.com。
+  urls.push('https://cdn.jsdelivr.net/gh/' + r + '@apk-' + t + '/apk/dengxia.apk');
+  urls.push('https://gcore.jsdelivr.net/gh/' + r + '@apk-' + t + '/apk/dengxia.apk');
+  // 3. GitHub Pages 镜像（带 ?v=<tag> 防缓存，原生层 checkFresh 也会验 versionCode）
+  urls.push('https://firprome.github.io/dengxia-reader/apk/dengxia.apk?v=' + encodeURIComponent(t));
+  // 4-5. GitHub API 附件（api.github.com → release-assets/objects）与原 Release 地址兜底
+  if (asset && asset.id) urls.push('https://api.github.com/repos/' + r + '/releases/assets/' + asset.id);
+  if (asset && asset.browser_download_url) urls.push(asset.browser_download_url);
+  return urls;
+}
 export function checkUpdate(manual) {
   if (!isNativeApp()) return Promise.resolve(null);
   return fetch('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
@@ -48,21 +64,7 @@ export function checkUpdate(manual) {
       var asset = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
       var code = releaseCode(rel.tag_name);
       var tag = String(rel.tag_name || '');
-      var urls = [];
-      if (asset) {
-        // 按顺序试：GitHub Pages（国内可直连、仓库里 apk/dengxia.apk 永远是最新，带 ?v= 防止旧缓存）
-        // → jsDelivr 国内镜像（标签版不可变，main 版兜底，旧版会被原生层按 versionCode 拒绝）
-        // → GitHub API 附件（api.github.com 可连，会跳到 release-assets.githubusercontent.com）→ 原 Release 附件
-        urls.push('https://firprome.github.io/dengxia-reader/apk/dengxia.apk?v=' + encodeURIComponent(tag));
-        urls.push('https://fastly.jsdelivr.net/gh/' + UPDATE_REPO + '@apk-' + tag + '/dengxia.apk');
-        urls.push('https://cdn.jsdelivr.net/gh/' + UPDATE_REPO + '@apk-' + tag + '/dengxia.apk');
-        urls.push('https://gcore.jsdelivr.net/gh/' + UPDATE_REPO + '@apk-' + tag + '/dengxia.apk');
-        urls.push('https://fastly.jsdelivr.net/gh/' + UPDATE_REPO + '@main/apk/dengxia.apk');
-        urls.push('https://cdn.jsdelivr.net/gh/' + UPDATE_REPO + '@main/apk/dengxia.apk');
-        urls.push('https://gcore.jsdelivr.net/gh/' + UPDATE_REPO + '@main/apk/dengxia.apk');
-        if (asset.id) urls.push('https://api.github.com/repos/' + UPDATE_REPO + '/releases/assets/' + asset.id);
-        if (asset.browser_download_url) urls.push(asset.browser_download_url);
-      }
+      var urls = asset ? buildUpdateUrls(UPDATE_REPO, tag, asset) : [];
       updateInfo = asset && code > APP_VERSION ? { code: code, name: rel.tag_name, url: asset.browser_download_url, urls: urls } : null;
       renderUpdateRow();
       if (updateInfo && !manual) toast('发现新版本 ' + rel.tag_name, '更新', startUpdate);

@@ -104,6 +104,7 @@ public class UpdatePlugin extends Plugin {
         URL url = base == null ? new URL(raw) : new URL(base, raw);
         String proto = url.getProtocol().toLowerCase();
         if (!proto.equals("https")) throw new Exception("只允许 https 下载");
+        if (url.getHost().equalsIgnoreCase("raw.githubusercontent.com")) throw new Exception("跳到了国内较慢的 raw.githubusercontent.com，换下一个源");
         if (!allowedHost(url.getHost())) throw new Exception("下载地址不在允许的域名里");
         return url;
     }
@@ -120,16 +121,18 @@ public class UpdatePlugin extends Plugin {
         }
     }
 
-    // 从单个地址下载到 out；成功返回字节数，失败抛异常
+    // 从单个地址下载到 out；成功返回字节数，失败抛异常（带连接、静默、低速窗口与单源总时长四重超时，慢源自动换下一个）
     private long downloadOne(String raw, File out, int index, int count) throws Exception {
+        long startAt = System.currentTimeMillis();
         URL cur = safeUrl(null, raw);
         HttpURLConnection conn = null;
         for (int hop = 0; ; hop++) {
             if (hop > 6) throw new Exception("跳转次数太多");
+            if (System.currentTimeMillis() - startAt > 12000) throw new Exception("连接下载源超时，换下一个源");
             HttpURLConnection c = (HttpURLConnection) cur.openConnection();
             c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(7000);
-            c.setReadTimeout(60000);
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(10000);
             c.setRequestProperty("User-Agent", "DengxiaUpdater");
             if (cur.getHost().equalsIgnoreCase("api.github.com") && cur.getPath().contains("/releases/assets/")) {
                 c.setRequestProperty("Accept", "application/octet-stream");
@@ -162,13 +165,25 @@ public class UpdatePlugin extends Plugin {
         long expected = conn.getContentLengthLong();
         long lastEmit = 0;
         int lastPct = -1;
+        long streamStart = System.currentTimeMillis();
+        long windowStart = streamStart;
+        long windowBytes = 0;
         try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
             byte[] buf = new byte[65536];
             int n;
             while ((n = in.read(buf)) > 0) {
                 fos.write(buf, 0, n);
                 total += n;
+                windowBytes += n;
                 long now = System.currentTimeMillis();
+                if (now - streamStart > 30000) throw new Exception("下载超时（单源超过 30 秒），换下一个源");
+                long winMs = now - windowStart;
+                if (winMs >= 8000) {
+                    long kbps = (windowBytes * 1000L) / (winMs * 1024L);
+                    if (kbps < 50) throw new Exception("下载太慢（约 " + kbps + " KB/s），自动换下一个源");
+                    windowStart = now;
+                    windowBytes = 0;
+                }
                 if (now - lastEmit > 200) {
                     if (expected > 0) {
                         int pct = (int) Math.min(99, total * 100 / expected);
@@ -245,6 +260,7 @@ public class UpdatePlugin extends Plugin {
                         break;
                     } catch (Exception e) {
                         lastErr = e;
+                        if (out.exists()) { try { out.delete(); } catch (Exception ignore) {} }
                     }
                 }
                 if (!ok) {
