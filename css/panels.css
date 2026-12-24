@@ -247,8 +247,32 @@
   .notif-pop:not([hidden]){width:auto}
 }
 @media (max-width:520px){
-  .notif-btn{width:34px;height:34px}
-  .topbar-actions{gap:6px}
   .notif-pop:not([hidden]){max-height:82vh}
   .notif-readall{padding:0 8px;font-size:11.5px}
 }
+
+/* 顶栏图标统一（2026-12-24 v1.0.42）：窄屏下四个/五个按钮全部是无边框、同尺寸、同 20px SVG 线宽的一组裸图标，不再「评论/设置带药丸框、铃铛/月亮裸线」混搭 */
+@media (max-width:860px){
+  .topbar-actions{gap:6px}
+  .topbar-actions .icon-btn,
+  .topbar-actions .chip-btn{
+    position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;
+    width:40px;height:40px;padding:0;border:1px solid transparent;border-radius:var(--r-md);
+    background:transparent;color:var(--muted);
+  }
+  .topbar-actions .chip-btn:hover,
+  .topbar-actions .icon-btn:hover{background:var(--surface-2);color:var(--fg)}
+  .topbar-actions .chip-btn[aria-expanded="true"]{border-color:transparent;background:var(--surface-2);color:var(--fg)}
+  .topbar-actions .chip-btn span{display:none}
+  .topbar-actions .icon-btn svg,
+  .topbar-actions .chip-btn svg{width:20px;height:20px}
+  .topbar-actions #railBtn{position:relative}
+  .topbar-actions #railNewDot{position:absolute;top:5px;inset-inline-start:7px}
+  .topbar-actions #railCount{
+    position:absolute;top:-2px;inset-inline-end:-4px;min-width:17px;height:17px;padding:0 4px;
+    border-radius:9px;border:2px solid var(--bg);background:var(--accent);color:var(--on-accent);
+    font:600 10px/13px var(--font-ui);text-align:center;font-variant-numeric:tabular-nums;
+  }
+}
+/* 桌面宽屏下设置齿轮与其他线条图标同一粗细大小 */
+#settingsBtn svg{flex:none}
