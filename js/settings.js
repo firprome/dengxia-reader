@@ -1,7 +1,7 @@
 /* 灯下 · 阅读设置、进度、书签与阅读时长（Phase 2 · P2-1 从 public/index.html 的内联脚本拆出，行为不变） */
 import { $, $$, S, app, clip, debounce, el, html, norm, pad, text, toast } from './core.js';
 import { Store } from './data.js';
-import { secKey, sidebarOpen } from './comments.js';
+import { refreshNotifBadges, secKey, sidebarOpen } from './comments.js';
 import { bookOfDoc } from './library.js';
 import { isNativeApp, updatePlugin } from './platform.js';
 
@@ -45,6 +45,10 @@ export function normalizeSettings(s) {
   s.width = widthEmOf(s.width);
   s.contrast = !!s.contrast;
   s.cacheAhead = s.cacheAhead !== false;
+  s.showResolvedMarks = !!s.showResolvedMarks;
+  s.notifyComments = s.notifyComments !== false;
+  s.notifyNotes = s.notifyNotes !== false;
+  s.notifyUpdates = s.notifyUpdates !== false;
   return s;
 }
 // 实际每行能放多少字：量正文的真实行宽（屏幕窄、被卡住时比设置值小）
@@ -96,12 +100,11 @@ export function applySettings() {
     sc.setAttribute('aria-checked', s.contrast ? 'true' : 'false');
     text($('.switch-text', sc), s.contrast ? '开' : '关');
   }
-  var ca = $('#swCacheAhead');
-  if (ca) {
-    var onAhead = s.cacheAhead !== false;
-    ca.setAttribute('aria-checked', onAhead ? 'true' : 'false');
-    text($('.switch-text', ca), onAhead ? '开' : '关');
-  }
+  setSwitchUI('#swCacheAhead', s.cacheAhead !== false);
+  setSwitchUI('#swShowResolvedMarks', !!s.showResolvedMarks);
+  setSwitchUI('#swNotifyComments', s.notifyComments !== false);
+  setSwitchUI('#swNotifyNotes', s.notifyNotes !== false);
+  setSwitchUI('#swNotifyUpdates', s.notifyUpdates !== false);
   var meta = $('#metaTheme');
   if (meta) meta.setAttribute('content', s.contrast ? (theme === 'lamp' ? '#000000' : '#ffffff') : (META_COLORS[theme] || META_COLORS.paper));
   var tb = $('#themeBtn');
@@ -118,11 +121,18 @@ export function applySettings() {
   }
   if (theme !== 'lamp') { try { localStorage.setItem('dengxia.lastLight', theme); } catch (e) { /* 隐私模式 */ } }
   try { localStorage.setItem('dengxia.settings', JSON.stringify(s)); } catch (e) { /* 隐私模式 */ }
+  refreshNotifBadges();
 }
 // 顶栏的月亮 / 太阳按钮：在浅色和灯下之间手动切；切完就按手动选的主题算
 export function toggleDark() {
   var cur = resolveTheme(S.settings.theme);
   setSetting({ theme: cur === 'lamp' ? lastLightTheme() : 'lamp' });
+}
+function setSwitchUI(sel, on) {
+  var n = $(sel);
+  if (!n) return;
+  n.setAttribute('aria-checked', on ? 'true' : 'false');
+  text($('.switch-text', n), on ? '开' : '关');
 }
 function syncSeg(sel, value) {
   $$(sel + ' [data-v]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === String(value) ? 'true' : 'false'); });

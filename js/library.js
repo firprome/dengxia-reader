@@ -113,5 +113,7 @@ export function renderToc() {
 export function renderFoot() {
   var chapters = 0, read = 0;
   chapterDocs().forEach(function (d) { d.sections.forEach(function (s) { chapters++; if (S.read[secKey(d.id, s.title)]) read++; }); });
-  text($('#footNote'), chapters ? ('已读 ' + read + ' / ' + chapters + ' 章 · 评价与修改 ' + S.items.length + ' 条') : ('评价与修改 ' + S.items.length + ' 条'));
+  var openCm = S.items.filter(function (it) { return it && it.status !== 'done'; }).length;
+  var cmText = openCm ? ('未处理批注 ' + openCm + ' 条') : '批注都处理好了';
+  text($('#footNote'), chapters ? ('已读 ' + read + ' / ' + chapters + ' 章 · ' + cmText) : cmText);
 }

@@ -194,3 +194,61 @@
   .sheet-box{width:100%;max-width:none;max-height:86vh;border-radius:var(--r-lg) var(--r-lg) 0 0;border-bottom:0;padding:var(--sp-4) var(--sp-4) calc(var(--sp-4) + var(--sab))}
   .rv-acts .btn{flex:1 1 calc(50% - 4px)}
 }
+
+
+/* =====================================================================
+ * 组件化打磨（Tabler 组件结构与徽标布局 + Pico CSS 开关/表单质感，MIT 协议思路本地化）
+ * 说明：不整包引入 Bootstrap / Pico 以免冲掉「灯下」纸色与暖灯主题，只抽取组件结构与视觉规则；
+ * 铃铛 SVG 图标来自 tabler/tabler-icons（MIT，LICENSE 注明于 index.html 对应处）。全部走 CSS class，无内联样式。
+ * ===================================================================== */
+
+/* 开关：沿用现有 DOM（i 圆点 + .switch-text 文字），强化选中态与键盘可达性 */
+.switch[aria-checked="true"]{flex-direction:row-reverse;padding:0 4px 0 10px;border-color:var(--accent);background:var(--surface)}
+.switch[aria-checked="true"] i{background:var(--accent)}
+.switch[aria-checked="true"] .switch-text{color:var(--fg)}
+.btn:focus-visible,.chip-btn:focus-visible,.icon-btn:focus-visible,.switch:focus-visible,.notif-item:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 设置四分组标题 */
+.set-group{margin:var(--sp-3) 0 4px;padding-top:var(--sp-2);border-top:1px solid var(--border);font:600 11.5px/1.5 var(--font-ui);letter-spacing:.1em;color:var(--muted)}
+.set-group:first-child{margin-top:0;padding-top:0;border-top:0}
+.settings-pop .set-hint{margin:0 0 4px;font-size:11.5px;line-height:1.55}
+
+/* 顶栏铃铛按钮与 Tabler 风格计数徽标 */
+.notif-btn{position:relative;flex:none}
+.notif-badge{position:absolute;top:-3px;inset-inline-end:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;border:2px solid var(--bg);background:var(--accent);color:var(--on-accent);font:600 10px/13px var(--font-ui);text-align:center;font-variant-numeric:tabular-nums;pointer-events:none}
+
+/* 通知中心弹层：复用 .settings-pop 定位与手机底部抽屉断点，内部头/筛选固定、列表滚动 */
+.notif-pop:not([hidden]){display:flex;flex-direction:column;width:396px;padding:var(--sp-4) var(--sp-4) var(--sp-3)}
+.notif-head{flex:none;display:flex;align-items:flex-start;gap:var(--sp-2)}
+.notif-head-t{flex:1;min-width:0}
+.notif-title{margin:0;font:600 16px/1.4 var(--font-ui);color:var(--fg)}
+.notif-sub{margin:2px 0 0;font:400 12px/1.5 var(--font-ui);color:var(--muted)}
+.notif-readall{flex:none;min-height:30px;padding:0 10px;font-size:12px;white-space:nowrap}
+#notifClose{flex:none;font-size:20px;line-height:1}
+.notif-filters{flex:none;padding:var(--sp-3) 0 var(--sp-2)}
+.notif-list{flex:1;min-height:120px;overflow-y:auto;margin:0 calc(-1 * var(--sp-2));padding:0 var(--sp-2);overscroll-behavior:contain}
+.notif-item{display:block;width:100%;margin:0 0 var(--sp-2);padding:11px 12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);color:var(--fg);text-align:left;cursor:pointer;font-family:inherit;transition:border-color var(--dur-fast) var(--ease),background var(--dur-fast) var(--ease)}
+.notif-item:hover{border-color:var(--accent);background:var(--surface-2)}
+.notif-item-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font:400 11.5px/1.5 var(--font-ui)}
+.ui-tag{display:inline-block;padding:1px 6px;border-radius:4px;font:500 11px/1.5 var(--font-ui);flex:none}
+.tag-comment{background:var(--surface-2);color:var(--accent);border:1px solid var(--border)}
+.tag-note{background:var(--surface-2);color:var(--fg);border:1px solid var(--border)}
+.tag-chapter{background:var(--surface-2);color:var(--muted);border:1px solid var(--border)}
+.notif-item-title{flex:1;min-width:0;font:600 13px/1.45 var(--font-ui);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notif-item-time{flex:none;font:400 11px/1.5 var(--font-ui);color:var(--muted)}
+.notif-item-body{margin:5px 0 4px;font:400 13px/1.6 var(--font-ui);color:var(--fg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.notif-item-sub{display:block;font:400 11.5px/1.5 var(--font-ui);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 定位到的那条批注 / 便签高亮描边（不改变布局宽度，不引起跳动） */
+.cm.is-focus{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-sm);background:var(--surface-2);padding-left:10px;padding-right:10px}
+.nt-item.is-focus{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm);background:var(--surface-2);padding:var(--sp-3) var(--sp-3)}
+
+@media (max-width:860px){
+  .notif-pop:not([hidden]){width:auto}
+}
+@media (max-width:520px){
+  .notif-btn{width:34px;height:34px}
+  .topbar-actions{gap:6px}
+  .notif-pop:not([hidden]){max-height:82vh}
+  .notif-readall{padding:0 8px;font-size:11.5px}
+}

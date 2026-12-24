@@ -16,7 +16,8 @@ export var S = {
   items: [], settings: null, progress: null, read: {},
   blocks: [],                               // 可评论的段落
   active: null,                             // 选中的段落下标
-  tab: 'para', filter: 'all',
+  tab: 'para', filter: 'open',                  // 评论默认只看「未处理」，已处理的收起来，不留「一直没解决」的错觉
+  revealId: null,                               // 从通知或已处理列表点进来的单条批注：临时在正文显出它的标记
   compose: null,                            // 待写的那条：{type, p, quote}
   sel: null,                                // 划选的文字：{p, text}
   find: null,                               // 搜索跳转时要找的字

@@ -2,7 +2,7 @@
 import { $, $$, NARROW_GUTTER, NARROW_RAIL, NARROW_SIDEBAR, RAIL_GUTTER, S, app, el, fmtWhen, icon, norm, pad, text, toast } from './core.js';
 import { Store } from './data.js';
 import { afterItemsChanged, openDoc, scrollToBlock, setActive } from './render.js';
-import { invalidateTops } from './settings.js';
+import { closeSettings, invalidateTops } from './settings.js';
 
 
 /* ---------- 评论的定位 ---------- */
@@ -79,23 +79,40 @@ export function syncScrim() {
 /* ---------- 评论面板 ---------- */
 
 export function renderCounts() {
-  var total = S.items.length, rc = $('#railCount');
+  // 角标只数「未处理」：已处理的收起来，不再顶着一个永远消不掉的总数
+  var total = S.items.filter(function (it) { return it && it.status !== 'done'; }).length, rc = $('#railCount');
   rc.hidden = !total;
   text(rc, String(total));
-  var para = S.active != null ? itemsAt(S.active).length : 0;
-  var inSec = S.doc ? itemsInSec().length : 0;
+  var para = S.active != null ? itemsAt(S.active).filter(function (it) { return it.status !== 'done'; }).length : 0;
+  var inSec = S.doc ? itemsInSec().filter(function (it) { return it.status !== 'done'; }).length : 0;
   text($('#cntPara'), para ? String(para) : '');
   text($('#cntSec'), inSec ? String(inSec) : '');
   text($('#cntAll'), total ? String(total) : '');
   syncRailDot();
   renderReviewBar();
+  refreshNotifBadges();
+}
+
+// 统一筛选规则：本段 / 本章 / 全部 三个页签共用同一个 S.filter，默认 'open'（未处理）
+export function filterMatches(f, it) {
+  if (!it) return false;
+  if (f === 'open') return it.status !== 'done';
+  if (f === 'done') return it.status === 'done';
+  if (f === 'edit') return it.type === 'edit';
+  return true;
+}
+export function filterRailItems(list) { return (list || []).filter(function (it) { return filterMatches(S.filter, it); }); }
+// 正文里画出来的批注痕迹：未处理始终画；已处理的只在用户打开「正文显示已处理批注」或被临时指定揭示（revealId）时画
+export function markItemsAt(i) {
+  var showDone = !!(S.settings && S.settings.showResolvedMarks);
+  return itemsAt(i).filter(function (it) { return it.status !== 'done' || showDone || S.revealId === it.id; });
 }
 
 export function renderRail() {
   $$('#railTabs [role="tab"]').forEach(function (t) {
     t.setAttribute('aria-selected', t.getAttribute('data-tab') === S.tab ? 'true' : 'false');
   });
-  $('#railFilters').hidden = RV.on || S.tab !== 'all';
+  $('#railFilters').hidden = RV.on;
   $$('#railFilters [data-f]').forEach(function (b) {
     b.setAttribute('aria-pressed', b.getAttribute('data-f') === S.filter ? 'true' : 'false');
   });
@@ -128,7 +145,7 @@ function renderParaTab(body) {
     body.appendChild(railEmpty('长按正文里的一段，就能写评价或修改意见；点有数字的小圈，看这一段的评论。'));
     return;
   }
-  var list = itemsAt(S.active).slice().sort(byTime);
+  var list = filterRailItems(itemsAt(S.active)).slice().sort(byTime);
   body.appendChild(el('p', { class: 'anchor-quote', text: S.blocks[S.active].__raw }));
   // 已经点开这一段的评论框时，底下有「一行栏」（评价/修改意见 + 输入条），这里就不重复放两个大按钮
   if (!(S.compose && S.compose.kind === 'para' && S.compose.p === S.active)) {
@@ -146,12 +163,12 @@ function renderParaTab(body) {
     });
     body.appendChild(acts);
   }
-  if (!list.length) body.appendChild(railEmpty('这一段还没有评论。'));
+  if (!list.length) body.appendChild(railEmpty(S.filter === 'open' && itemsAt(S.active).length ? '这一段的批注都处理好了。可点上方「已处理」或「全部」回看。' : '这一段还没有评论。'));
   list.forEach(function (it) { body.appendChild(commentNode(it)); });
 }
 
 function renderSecTab(body) {
-  var all = itemsInSec();
+  var all = filterRailItems(itemsInSec());
   var chapter = all.filter(function (it) { return it.p == null; }).sort(byTime);
   var paras = all.filter(function (it) { return it.p != null && locate(it) >= 0; }).sort(byTime);
   var lost = all.filter(function (it) { return it.p != null && locate(it) === -1; });
@@ -182,7 +199,9 @@ function renderAllTab(body) {
     return true;
   });
   if (!list.length) {
-    body.appendChild(railEmpty(S.items.length ? '这个筛选下没有东西。' : '还没有评论。长按正文里的一段，写评价或修改意见。'));
+    var emptyText = S.items.length ? '这个筛选下没有东西。' : '还没有评论。长按正文里的一段，写评价或修改意见。';
+    if (S.items.length && S.filter === 'open') emptyText = '未处理的批注都处理完了，一件不落。可点上方「已处理」或「全部」回看。';
+    body.appendChild(railEmpty(emptyText));
     return;
   }
   var byDoc = {};
@@ -192,6 +211,15 @@ function renderAllTab(body) {
     body.appendChild(el('p', { class: 'rail-sub', text: doc.title + ' · ' + byDoc[doc.id].length }));
     byDoc[doc.id].forEach(function (it) {
       body.appendChild(commentNode(it, { jump: true, where: it.sec, remote: it.doc !== (S.doc && S.doc.id) }));
+    });
+  });
+  // 稿子改名/重排后留下的历史批注也照实画出来：既不丢意见，也不让「列表条数」和「计数」对不上
+  Object.keys(byDoc).forEach(function (docId) {
+    var inLib = S.lib.docs.some(function (d) { return d.id === docId; });
+    if (inLib) return;
+    body.appendChild(el('p', { class: 'rail-sub', text: '旧稿历史批注（原文已换版） · ' + byDoc[docId].length }));
+    byDoc[docId].forEach(function (it) {
+      body.appendChild(commentNode(it, { jump: true, where: it.sec, remote: true, lost: true }));
     });
   });
 }
@@ -207,7 +235,7 @@ function diffInline(it) {
 export function commentNode(it, ctx) {
   ctx = ctx || {};
   var kind = it.type === 'edit' ? '修改意见' : it.type === 'chapter' ? '章评' : '评价';
-  var cm = el('article', { class: 'cm' });
+  var cm = el('article', { class: 'cm' + (S.revealId && it.id === S.revealId ? ' is-focus' : ''), 'data-cmid': it.id });
   var top = el('div', { class: 'cm-top' }, [
     el('span', { class: 'who', text: '你' }),
     el('span', { class: 'cm-kind' + (it.status === 'done' ? ' is-done' : ''), text: it.status === 'done' ? kind + ' · 已处理' : kind }),
@@ -256,16 +284,38 @@ export function commentNode(it, ctx) {
   return cm;
 }
 
+function revealTargetComment(it) {
+  S.revealId = it.id; S.compose = null;
+  RV.on = false; RV.moreOpen = false;
+  if (!filterMatches(S.filter, it)) S.filter = it.status === 'done' ? 'done' : 'open';
+}
+export function scrollRailToCard(id) {
+  if (!id) return;
+  var nodes = $('#railBody').querySelectorAll('.cm');
+  for (var i = 0; i < nodes.length; i++) {
+    if (nodes[i].getAttribute('data-cmid') === id) { nodes[i].scrollIntoView({ block: 'nearest' }); return; }
+  }
+}
 function jumpTo(it) {
-  if (S.doc && it.doc === S.doc.id && it.sec === S.sec.title) {
-    var i = locate(it);
-    if (i < 0) { toast('原文变了，这一段定位不到'); return; }
-    setActive(i, true);
-    scrollToBlock(S.blocks[i], true);
+  markSeen(it);
+  revealTargetComment(it);
+  var doc = S.lib.docs.filter(function (d) { return d.id === it.doc; })[0];
+  if (!doc) {
+    S.tab = 'all';
+    setRail(true);
+    afterItemsChanged();
+    scrollRailToCard(it.id);
+    toast('这条批注属于已经换版的旧稿，原意见保留在列表里');
     return;
   }
-  var doc = S.lib.docs.filter(function (d) { return d.id === it.doc; })[0];
-  if (!doc) { toast('这篇稿子已经不在了'); return; }
+  if (S.doc && it.doc === S.doc.id && it.sec === S.sec.title) {
+    var i = locate(it);
+    afterItemsChanged();
+    if (i >= 0) { setActive(i, true); scrollToBlock(S.blocks[i], true); }
+    else { S.tab = 'sec'; renderRail(); }
+    scrollRailToCard(it.id);
+    return;
+  }
   var sec = doc.sections.filter(function (s) { return s.title === it.sec; })[0] || doc.sections[0];
   if (!sec) { toast('这篇稿子里没有内容'); return; }
   S.jumpId = it.id;
@@ -536,6 +586,8 @@ function markSeen(it) {
   if (!it || !it.id) return;
   loadCmSeen()[it.id] = itemSig(it);
   saveCmSeen();
+  syncRailDot();
+  refreshNotifBadges();
 }
 export function syncRailDot() {
   var dot = $('#railNewDot');
@@ -947,18 +999,20 @@ export function refreshNotesBadges() {
     text(so, replyN ? ('打开（' + replyN + ' 条有新回复）') : '打开灵感箱');
   }
   syncRailDot();
+  refreshNotifBadges();
 }
 
 export function renderNotes() {
   refreshNotesBadges();
-  var list = Store.getNotesList().filter(function (n) { return NT.filter === 'all' || n.status !== 'done'; });
+  // 「待看」列表 = 未收录 或 有作者新回复（哪怕已经标了已收录，只要还有没看的回复也照样摆出来）
+  var list = Store.getNotesList().filter(function (n) { return NT.filter === 'all' || n.status !== 'done' || noteHasUnseenReply(n); });
   list = list.slice().sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
   $$('#notesFilter [data-nf]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-nf') === NT.filter ? 'true' : 'false'); });
   var box = $('#notesList');
   var keepScroll = box.scrollTop;
   box.replaceChildren();
   if (!list.length) {
-    box.appendChild(el('p', { class: 'rail-empty', text: NT.filter === 'open' ? '还没有待记的灵感，在上面写一句记下来吧。' : '还没有灵感便签。' }));
+    box.appendChild(el('p', { class: 'rail-empty', text: NT.filter === 'open' ? '没有待看的便签（未收录或带新回复的都会出现在这里）。' : '还没有灵感便签。' }));
     return;
   }
   list.forEach(function (n) {
@@ -997,6 +1051,26 @@ export function renderNotes() {
 }
 
 export function setNotesFilter(f) { NT.filter = f === 'all' ? 'all' : 'open'; renderNotes(); }
+
+// 从通知点进来：直接打开便签箱、定位到这一条并标这条回复已读（默认列表若因已收录隐藏它，自动切到全部）
+export function openNoteAndFocus(nid) {
+  closeNotif();
+  var list = Store.getNotesList(), n = list.filter(function (x) { return x.id === nid; })[0];
+  openNotes();
+  if (n) {
+    var m = loadNotesSeen();
+    m[n.id] = noteSig(n);
+    saveNotesSeen();
+    if (n.status === 'done') NT.filter = 'all';
+  }
+  renderNotes();
+  refreshNotesBadges();
+  refreshNotifBadges();
+  var nodes = $('#notesList').querySelectorAll('.nt-item');
+  for (var i = 0; i < nodes.length; i++) {
+    if (nodes[i].getAttribute('data-nid') === nid) { nodes[i].classList.add('is-focus'); nodes[i].scrollIntoView({ block: 'center' }); break; }
+  }
+}
 
 var noteSubmitting = false;
 export function submitNote() {
@@ -1076,4 +1150,212 @@ export function downloadDigest() {
   a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   toast('批注汇总开始下载');
+}
+
+
+/* =====================================================================
+ * 通知中心（App / 网页内铃铛 + 通知列表）：只列「还没看过」的动态
+ * 数据源直接复用现有已看签名（dengxia.cmSeen / dengxia.notesSeen）与目录版本快照：
+ *   - 通知已读 ≠ 评论已处理：标已读只写本机 localStorage，绝不改 comments.json 的 status
+ *   - 首次使用把当前已有回复与目录版本记为基线，不在升级后刷屏
+ *   - 新稿提醒按「一本书一次发布变更」聚成一条，不会一次推 4 章就弹 4 条
+ * ===================================================================== */
+var NOTIF_LIB_KEY = 'dengxia.notifDocRev', NOTIF_LOG_KEY = 'dengxia.notifChapLog', NOTIF_READ_KEY = 'dengxia.notifRead';
+var NF = { open: false, filter: 'all' };
+var notifMemStore = {};
+
+function notifLsRead(k, dflt) {
+  var raw = null;
+  try { raw = localStorage.getItem(k); } catch (e) { raw = Object.prototype.hasOwnProperty.call(notifMemStore, k) ? notifMemStore[k] : null; }
+  if (raw == null) return dflt;
+  try { return JSON.parse(raw); } catch (e) { return dflt; }
+}
+function notifLsWrite(k, val) {
+  var raw = JSON.stringify(val);
+  try { localStorage.setItem(k, raw); } catch (e) { notifMemStore[k] = raw; }
+}
+function shortHash(s) {
+  s = String(s || '');
+  var h = 5381, i;
+  for (i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+function loadNotifRead() { var m = notifLsRead(NOTIF_READ_KEY, {}); return (m && typeof m === 'object') ? m : {}; }
+
+// 对比各章节的版本指纹，发现哪本书变了就记一条更新日志；第一次跑只建基线、不弹旧账
+export function noteChaptersForNotif() {
+  if (!S.lib || !Array.isArray(S.lib.docs)) return;
+  var cur = {}, meta = {};
+  S.lib.docs.forEach(function (d) {
+    if (d.kind !== 'chapters') return;
+    (d.sections || []).forEach(function (s) {
+      var k = d.id + '::' + s.title;
+      cur[k] = s.rev || shortHash(s.html || '');
+      meta[k] = { doc: d.id, docTitle: d.title, secId: String(s.id), secTitle: s.title };
+    });
+  });
+  var prev = notifLsRead(NOTIF_LIB_KEY, null);
+  if (!prev || typeof prev !== 'object') { notifLsWrite(NOTIF_LIB_KEY, cur); return; }
+  var byDoc = {};
+  Object.keys(cur).forEach(function (k) {
+    if (prev[k] === cur[k]) return;
+    var m = meta[k];
+    if (!byDoc[m.doc]) byDoc[m.doc] = { doc: m.doc, docTitle: m.docTitle, firstSec: m.secId, names: [], keys: [] };
+    byDoc[m.doc].names.push(m.secTitle);
+    byDoc[m.doc].keys.push(k);
+  });
+  if (Object.keys(byDoc).length) {
+    var log = notifLsRead(NOTIF_LOG_KEY, []);
+    if (!Array.isArray(log)) log = [];
+    var nowIso = new Date().toISOString();
+    Object.keys(byDoc).forEach(function (docId) {
+      var g = byDoc[docId];
+      var batchSig = shortHash(g.keys.map(function (k) { return k + '=' + cur[k]; }).sort().join('|'));
+      var id = 'u:' + docId + ':' + batchSig;
+      var exists = log.some(function (x) { return x.id === id; });
+      if (!exists) log.push({ id: id, doc: g.doc, docTitle: g.docTitle, secId: g.firstSec, secTitle: g.names[0] || '', count: g.names.length, at: nowIso });
+    });
+    if (log.length > 40) log = log.slice(log.length - 40);
+    notifLsWrite(NOTIF_LOG_KEY, log);
+  }
+  notifLsWrite(NOTIF_LIB_KEY, cur);
+}
+
+function lastAiReply(obj) {
+  var rs = (obj.replies || []).filter(function (r) { return r.by === 'AI'; });
+  return rs.length ? rs[rs.length - 1] : null;
+}
+
+// 当前所有未读通知（已按设置里的三类开关过滤）
+export function notifUnreadItems() {
+  var s = S.settings || {}, out = [];
+  if (s.notifyComments !== false) {
+    (S.items || []).forEach(function (it) {
+      if (!it || !isNewForMe(it)) return;
+      var r = lastAiReply(it);
+      out.push({ kind: 'comment', key: 'c:' + it.id, title: r ? '作者回复了你的评论' : '评论已被标为已处理', body: r ? r.text : ('你的意见：' + String(it.text || '').slice(0, 70)), sub: it.sec, at: (r && r.at) || it.at, ref: it });
+    });
+  }
+  if (s.notifyNotes !== false) {
+    Store.getNotesList().forEach(function (n) {
+      if (!n || !noteHasUnseenReply(n)) return;
+      var r = lastAiReply(n);
+      out.push({ kind: 'note', key: 'n:' + n.id, title: n.status === 'done' ? '灵感便签已收入灵感册' : '作者回复了灵感便签', body: r ? r.text : '', sub: '便签：' + String(n.text || '').slice(0, 30), at: (r && r.at) || n.at, ref: n });
+    });
+  }
+  if (s.notifyUpdates !== false) {
+    var read = loadNotifRead();
+    var log = notifLsRead(NOTIF_LOG_KEY, []);
+    if (Array.isArray(log)) log.forEach(function (ev) {
+      if (!ev || read[ev.id]) return;
+      out.push({ kind: 'chapter', key: ev.id, title: '书稿有新稿了', body: ev.count > 1 ? (ev.secTitle + ' 等 ' + ev.count + ' 节有更新') : (ev.secTitle + ' 有新版本'), sub: ev.docTitle, at: ev.at, ref: ev });
+    });
+  }
+  out.sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
+  return out;
+}
+
+export function notifOpen() { return !!(NF.open && $('#notifPanel') && !$('#notifPanel').hidden); }
+
+export function openNotif() {
+  closeSettings();
+  if (railOpen()) setRail(false);
+  NF.open = true;
+  $('#notifPanel').hidden = false;
+  $('#notifBtn').setAttribute('aria-expanded', 'true');
+  app.setAttribute('data-topbar', 'shown');
+  refreshNotifBadges();
+}
+
+export function closeNotif() {
+  NF.open = false;
+  var p = $('#notifPanel');
+  if (p) p.hidden = true;
+  var b = $('#notifBtn');
+  if (b) b.setAttribute('aria-expanded', 'false');
+}
+
+export function toggleNotif() { if (notifOpen()) closeNotif(); else openNotif(); }
+
+export function setNotifFilter(f) {
+  NF.filter = (f === 'comment' || f === 'note' || f === 'chapter') ? f : 'all';
+  refreshNotifBadges();
+}
+
+// 轻量刷新：只更新铃铛数字和通知面板列表，绝不反向触发 renderCounts / renderNotes 以免死循环
+export function refreshNotifBadges() {
+  var badge = $('#notifBadge'), btn = $('#notifBtn');
+  if (!badge || !btn) return;
+  if (S.lib) noteChaptersForNotif();
+  var all = notifUnreadItems(), n = all.length;
+  badge.hidden = !n;
+  text(badge, n > 99 ? '99+' : String(n));
+  btn.setAttribute('aria-label', n ? ('通知，' + n + ' 条未读') : '通知');
+  btn.setAttribute('title', n ? ('通知（' + n + ' 条未读）') : '通知');
+  if (notifOpen()) renderNotifList(all);
+}
+
+function renderNotifList(all) {
+  all = all || notifUnreadItems();
+  $$('#notifFilter [data-nc]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-nc') === NF.filter ? 'true' : 'false'); });
+  var list = NF.filter === 'all' ? all : all.filter(function (x) { return x.kind === NF.filter; });
+  var box = $('#notifList');
+  box.replaceChildren();
+  var readBtn = $('#notifReadAll');
+  if (readBtn) readBtn.hidden = !all.length;
+  if (!list.length) {
+    box.appendChild(el('p', { class: 'rail-empty', text: all.length ? '这个分类下暂时没有未读通知。' : '都看完了，暂时没有未读通知。作者回复、收录便签或更新稿件时会出现在这里。' }));
+    return;
+  }
+  var kindNames = { comment: '评论', note: '便签', chapter: '新稿' };
+  list.forEach(function (item) {
+    var card = el('button', { type: 'button', class: 'notif-item', 'data-nkey': item.key }, [
+      el('span', { class: 'notif-item-top' }, [
+        el('span', { class: 'ui-tag tag-' + item.kind, text: kindNames[item.kind] || '动态' }),
+        el('strong', { class: 'notif-item-title', text: item.title }),
+        el('span', { class: 'notif-item-time', text: fmtWhen(item.at) })
+      ]),
+      el('p', { class: 'notif-item-body', text: item.body || '' }),
+      el('span', { class: 'notif-item-sub', text: item.sub || '' })
+    ]);
+    card.addEventListener('click', function () { onNotifItemClick(item); });
+    box.appendChild(card);
+  });
+}
+
+function onNotifItemClick(item) {
+  closeNotif();
+  if (item.kind === 'comment') {
+    revealTargetComment(item.ref);
+    markSeen(item.ref);
+    jumpTo(item.ref);
+    return;
+  }
+  if (item.kind === 'note') {
+    openNoteAndFocus(item.ref.id);
+    return;
+  }
+  var read = loadNotifRead();
+  read[item.ref.id] = Date.now();
+  notifLsWrite(NOTIF_READ_KEY, read);
+  refreshNotifBadges();
+  openDoc(item.ref.doc, item.ref.secId, { focus: false });
+}
+
+export function markAllNotifsRead() {
+  var cm = loadCmSeen();
+  (S.items || []).forEach(function (it) { if (it && isNewForMe(it)) cm[it.id] = itemSig(it); });
+  saveCmSeen();
+  var nm = loadNotesSeen();
+  Store.getNotesList().forEach(function (n) { if (n) nm[n.id] = noteSig(n); });
+  saveNotesSeen();
+  var read = loadNotifRead();
+  var log = notifLsRead(NOTIF_LOG_KEY, []);
+  if (Array.isArray(log)) log.forEach(function (ev) { if (ev) read[ev.id] = Date.now(); });
+  notifLsWrite(NOTIF_READ_KEY, read);
+  renderNotesIfOpen();
+  syncRailDot();
+  afterItemsChanged();
+  refreshNotifBadges();
+  toast('通知都标为已读了');
 }

@@ -2,9 +2,9 @@
 import { $, $$, NARROW_SIDEBAR, S, SHEET_RAIL, app, debounce, text, toast } from './core.js';
 import { Store } from './data.js';
 import { IDB_KEY, IDB_KEY_V2, SEARCH_KEY, idbDel, idbKeys } from './store.js';
-import { autoGrow, closeDigest, closeNotes, copyDigest, digestOpen, downloadDigest, expandCompose, handleReviewAction, hideSelbar, notesOpen, onSelbarAction, openDigest, openNotes, railOpen, renderRail, setComposeMode, setDigestScope, setNotesFilter, setRail, setSidebar, shareDigest, sidebarOpen, submitCompose, submitNote, syncGutter, syncScrim, updateComposerCount, updateSelection } from './comments.js';
+import { autoGrow, closeDigest, closeNotes, closeNotif, copyDigest, digestOpen, downloadDigest, expandCompose, handleReviewAction, hideSelbar, markAllNotifsRead, notifOpen, notesOpen, onSelbarAction, openDigest, openNotes, railOpen, renderRail, setComposeMode, setDigestScope, setNotifFilter, setNotesFilter, setRail, setSidebar, shareDigest, sidebarOpen, submitCompose, submitNote, syncGutter, syncScrim, toggleNotif, updateComposerCount, updateSelection } from './comments.js';
 import { renderFoot, renderToc } from './library.js';
-import { applyFreshBanner, dismissFreshBanner, openDoc, parseHash, stopCacheAhead } from './render.js';
+import { afterItemsChanged, applyFreshBanner, dismissFreshBanner, openDoc, parseHash, stopCacheAhead } from './render.js';
 import { runSearch } from './search.js';
 import { applySettings, closeSettings, flushState, invalidateTops, setSetting, settingsBtn, settingsPop, statReset, statTick, syncBmBtn, syncWidthOut, themeQuery, toggleBookmark, toggleDark, toggleSettings, track } from './settings.js';
 import { cancelRefresh, refreshItems, seedServerVer, showHome } from './home.js';
@@ -56,7 +56,7 @@ export function bindUI() {
   }
   $('#menuBtn').addEventListener('click', function () { setSidebar(!sidebarOpen()); });
   $('#sidebarClose').addEventListener('click', function () { setSidebar(false); });
-  $('#scrim').addEventListener('click', function () { setRail(false); setSidebar(false); });
+  $('#scrim').addEventListener('click', function () { setRail(false); setSidebar(false); closeNotif(); });
   var lastWidth = window.innerWidth;
   window.addEventListener('resize', function () {
     // 窗口从宽变窄的那一刻，别让目录浮层盖在正文上
@@ -111,7 +111,18 @@ export function bindUI() {
   settingsBtn.addEventListener('click', function (e) { e.stopPropagation(); toggleSettings(null); });
   document.addEventListener('click', function (e) {
     if (!settingsPop.hidden && !settingsPop.contains(e.target) && !settingsBtn.contains(e.target)) closeSettings();
+    var np = $('#notifPanel');
+    if (notifOpen() && np && !np.contains(e.target) && !$('#notifBtn').contains(e.target)) closeNotif();
   });
+  // 通知中心：顶栏铃铛开关、关闭、全部已读、分类筛选
+  $('#notifBtn').addEventListener('click', toggleNotif);
+  $('#notifClose').addEventListener('click', closeNotif);
+  $('#notifReadAll').addEventListener('click', markAllNotifsRead);
+  $$('#notifFilter [data-nc]').forEach(function (b) {
+    b.addEventListener('click', function () { setNotifFilter(b.getAttribute('data-nc')); });
+  });
+  settingsBtn.addEventListener('click', closeNotif);
+  $('#railBtn').addEventListener('click', closeNotif);
   $$('#segTheme [data-v]').forEach(function (b) { b.addEventListener('click', function () { setSetting({ theme: b.getAttribute('data-v') }); }); });
   $$('#segFont [data-v]').forEach(function (b) { b.addEventListener('click', function () { setSetting({ font: b.getAttribute('data-v') }); }); });
   // 字号 / 行距 / 页宽都是滑块：拖着就改，不用等松手
@@ -121,6 +132,10 @@ export function bindUI() {
   $('#swIndent').addEventListener('click', function () { setSetting({ indent: !S.settings.indent }); });
   $('#swContrast').addEventListener('click', function () { setSetting({ contrast: !S.settings.contrast }); });
   $('#swCacheAhead').addEventListener('click', function () { setSetting({ cacheAhead: S.settings.cacheAhead === false }); });
+  $('#swShowResolvedMarks').addEventListener('click', function () { setSetting({ showResolvedMarks: !S.settings.showResolvedMarks }); afterItemsChanged(); });
+  $('#swNotifyComments').addEventListener('click', function () { setSetting({ notifyComments: S.settings.notifyComments === false }); });
+  $('#swNotifyNotes').addEventListener('click', function () { setSetting({ notifyNotes: S.settings.notifyNotes === false }); });
+  $('#swNotifyUpdates').addEventListener('click', function () { setSetting({ notifyUpdates: S.settings.notifyUpdates === false }); });
 
   // 审稿四件套：灵感便签箱、批注汇总、逐条审阅、新稿提示条
   $('#notesOpenSet').addEventListener('click', function () { closeSettings(); openNotes(); });
@@ -179,7 +194,7 @@ export function bindUI() {
       return;
     }
     try {
-      ['dengxia.gh', 'dengxia.cache.v2', 'dengxia.settings', 'dengxia.themePicked', 'dengxia.themeExplicit', 'dengxia.lastLight', 'dengxia.bookmarks', 'dengxia.stats', 'dengxia.cmSeen', 'dengxia.notesSeen', 'dengxia.localnotes'].forEach(function (k) { localStorage.removeItem(k); });
+      ['dengxia.gh', 'dengxia.cache.v2', 'dengxia.settings', 'dengxia.themePicked', 'dengxia.themeExplicit', 'dengxia.lastLight', 'dengxia.bookmarks', 'dengxia.stats', 'dengxia.cmSeen', 'dengxia.notesSeen', 'dengxia.localnotes', 'dengxia.notifDocRev', 'dengxia.notifChapLog', 'dengxia.notifRead'].forEach(function (k) { localStorage.removeItem(k); });
     } catch (e) { /* 隐私模式 */ }
     // IndexedDB 里现在有三类：目录（cache.v3）、旧整库（cache.v2）、单章正文（ch:*）、搜索索引
     idbKeys().then(function (keys) {
@@ -238,6 +253,7 @@ export function bindUI() {
     var t = e.target;
     var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
     if (e.key === 'Escape') {
+      if (notifOpen()) { closeNotif(); return; }
       if (!settingsPop.hidden) { toggleSettings(false); return; }
       if (notesOpen()) { closeNotes(); return; }
       if (digestOpen()) { closeDigest(); return; }

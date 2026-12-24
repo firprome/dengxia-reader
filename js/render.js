@@ -1,7 +1,7 @@
 /* 灯下 · 打开与渲染（Phase 2 · P2-1 从 public/index.html 的内联脚本拆出，行为不变） */
 import { $, $$, S, app, debounce, el, fmtNum, html, icon, nodesFrom, norm, text, toast } from './core.js';
 import { Store, cancelCacheAhead } from './data.js';
-import { commentNode, hideSelbar, itemsAt, itemsInSec, locate, presentReview, railOpen, rebuildSecIndex, renderCounts, renderRail, secKey, setRail, startCompose, syncGutter } from './comments.js';
+import { commentNode, hideSelbar, itemsAt, itemsInSec, locate, markItemsAt, presentReview, railOpen, rebuildSecIndex, renderCounts, renderRail, secKey, setRail, startCompose, syncGutter } from './comments.js';
 import { bookList, bookOfDoc, chapterIndexInBook, currentBook, renderFoot, renderToc } from './library.js';
 import { chapterSeconds, fmtSpan, invalidateTops, scheduleState, syncBmBtn } from './settings.js';
 import { showHome } from './home.js';
@@ -114,6 +114,12 @@ export function renderDoc(opt) {
     else if (ji >= 0) { target = S.blocks[ji]; S.active = ji; S.blocks[ji].classList.add('is-active'); S.tab = 'para'; }
     if (!railOpen()) setRail(true);
     renderRail();
+    if (jit) {
+      var cards = $('#railBody').querySelectorAll('.cm');
+      for (var ci = 0; ci < cards.length; ci++) {
+        if (cards[ci].getAttribute('data-cmid') === jit.id) { cards[ci].scrollIntoView({ block: 'nearest' }); break; }
+      }
+    }
   }
   else if (S.find) target = findBlock(S.find);
   if (target) scrollToBlock(target, true);
@@ -211,7 +217,7 @@ function buildProse() {
 
 export function decorateBlock(i) {
   var b = S.blocks[i];
-  var all = itemsAt(i);
+  var all = markItemsAt(i);                     // 默认只画未处理批注；已处理的收起来，除非设置里开了显示或本条正被临时揭示
   var edits = all.filter(function (it) { return it.type === 'edit'; });
   var notes = all.filter(function (it) { return it.type === 'comment'; });
   // 从原文副本重新画：每次都复制一份，副本本身留着不动
@@ -221,14 +227,14 @@ export function decorateBlock(i) {
   else if (notes.length && b.__plain) applyMarks(b, notes, i);
   var bub = el('button', {
     type: 'button', class: 'bubble', 'data-has': all.length ? '1' : '0',
-    'aria-label': all.length ? '这一段有 ' + all.length + ' 条评论，点开看' : '给这一段写评论'
+    'aria-label': all.length ? '这一段有 ' + all.length + ' 条未处理评论，点开看' : '给这一段写评论'
   });
   if (all.length) text(bub, String(all.length));
   else bub.appendChild(icon('plus', 12));
   bub.addEventListener('mousedown', function (e) { e.preventDefault(); });
   bub.addEventListener('click', function (e) {
     e.stopPropagation();
-    if (itemsAt(i).length) setActive(i, true);
+    if (markItemsAt(i).length) setActive(i, true);
     else startCompose({ kind: 'para', mode: 'review', p: i, quote: '' });
   });
   b.appendChild(bub);
@@ -357,8 +363,9 @@ function pagerBtn(dir, label, target, after) {
 
 export function renderChapterComments() {
   var box = $('#chapterComments');
-  var list = itemsInSec().filter(function (it) { return it.p == null; });
-  var head = el('h2', { text: '本章评论 · ' + list.length });
+  var showDone = !!(S.settings && S.settings.showResolvedMarks);
+  var list = itemsInSec().filter(function (it) { return it.p == null && (it.status !== 'done' || showDone || S.revealId === it.id); });
+  var head = el('h2', { text: (showDone ? '本章评论 · ' : '本章未处理批注 · ') + list.length });
   var write = el('button', { type: 'button', class: 'btn' }, '写章评');
   write.style.marginTop = '12px';
   write.addEventListener('click', function () { startCompose({ type: 'chapter', p: null, quote: '' }); });

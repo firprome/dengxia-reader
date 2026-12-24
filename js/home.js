@@ -2,7 +2,7 @@
 import { $, S, app, el, fmtWhen, get, html, text, toast } from './core.js';
 import { Store, cancelCacheAhead } from './data.js';
 import { CH_PREFIX, idbGet } from './store.js';
-import { hideSelbar, openDigest, openNotes, rebuildSecIndex, refreshNotesBadges, renderCounts, renderNotesIfOpen, renderRail, secKey, setRail, syncGutter } from './comments.js';
+import { hideSelbar, openDigest, openNotes, rebuildSecIndex, refreshNotesBadges, refreshNotifBadges, renderCounts, renderNotesIfOpen, renderRail, secKey, setRail, syncGutter } from './comments.js';
 import { bookList, bookReadCount, chapterIndexInBook, renderFoot, renderToc } from './library.js';
 import { decorateBlock, hideFreshBanner, openBook, openDoc, renderChapterComments, renderDoc, scheduleCacheAhead, showFreshBanner, withViewTransition } from './render.js';
 import { IMPORT_COVERS, fmtSpan, invalidateTops, loadBookmarks, loadStats, saveBookmarks, shelfBookmarks, syncBmBtn, todayKey } from './settings.js';
@@ -251,6 +251,7 @@ export function applyRefreshed(diff) {
       scheduleCacheAhead();
     }
   }
+  refreshNotifBadges();
 }
 
 // 本机模式：先问版本指纹（很小的响应），没变就什么都不拉
