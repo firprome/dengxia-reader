@@ -44,6 +44,7 @@ function widthEmOf(v) {
 export function normalizeSettings(s) {
   s.width = widthEmOf(s.width);
   s.contrast = !!s.contrast;
+  s.cacheAhead = s.cacheAhead !== false;
   return s;
 }
 // 实际每行能放多少字：量正文的真实行宽（屏幕窄、被卡住时比设置值小）
@@ -94,6 +95,12 @@ export function applySettings() {
   if (sc) {
     sc.setAttribute('aria-checked', s.contrast ? 'true' : 'false');
     text($('.switch-text', sc), s.contrast ? '开' : '关');
+  }
+  var ca = $('#swCacheAhead');
+  if (ca) {
+    var onAhead = s.cacheAhead !== false;
+    ca.setAttribute('aria-checked', onAhead ? 'true' : 'false');
+    text($('.switch-text', ca), onAhead ? '开' : '关');
   }
   var meta = $('#metaTheme');
   if (meta) meta.setAttribute('content', s.contrast ? (theme === 'lamp' ? '#000000' : '#ffffff') : (META_COLORS[theme] || META_COLORS.paper));

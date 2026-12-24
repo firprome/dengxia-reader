@@ -1,7 +1,7 @@
 /* 灯下 · 打开与渲染（Phase 2 · P2-1 从 public/index.html 的内联脚本拆出，行为不变） */
-import { $, $$, S, app, el, fmtNum, html, icon, nodesFrom, norm, text, toast } from './core.js';
-import { Store } from './data.js';
-import { commentNode, hideSelbar, itemsAt, itemsInSec, locate, railOpen, rebuildSecIndex, renderCounts, renderRail, secKey, setRail, startCompose, syncGutter } from './comments.js';
+import { $, $$, S, app, debounce, el, fmtNum, html, icon, nodesFrom, norm, text, toast } from './core.js';
+import { Store, cancelCacheAhead } from './data.js';
+import { commentNode, hideSelbar, itemsAt, itemsInSec, locate, presentReview, railOpen, rebuildSecIndex, renderCounts, renderRail, secKey, setRail, startCompose, syncGutter } from './comments.js';
 import { bookList, bookOfDoc, chapterIndexInBook, currentBook, renderFoot, renderToc } from './library.js';
 import { chapterSeconds, fmtSpan, invalidateTops, scheduleState, syncBmBtn } from './settings.js';
 import { showHome } from './home.js';
@@ -121,6 +121,9 @@ export function renderDoc(opt) {
   else window.scrollTo(0, 0);
   if (opt.focus !== false) $('#stageMain').focus({ preventScroll: true });
   syncBmBtn();
+  hideFreshBanner();
+  if (opt.reviewId) presentReview(opt.reviewId);
+  scheduleCacheAhead();
 }
 
 function renderCrumb() {
@@ -131,6 +134,54 @@ function renderCrumb() {
   if (book) c.replaceChildren(back, ' › ', el('b', { text: book.title }), ' › ', S.sec.title);
   else c.replaceChildren(back, ' › ', el('b', { text: S.doc.title }), ' › ', S.sec.title);
 }
+
+  /* ---------- 新稿提示条（当前这章被改过时先提示、不抢着重排页面） ---------- */
+var freshGo = null, freshDismiss = null;
+export function hideFreshBanner() {
+  var b = $('#freshBanner');
+  if (b) b.hidden = true;
+  freshGo = null; freshDismiss = null;
+}
+export function showFreshBanner(label, onGo, onDismiss) {
+  var b = $('#freshBanner');
+  if (!b) return;
+  text($('#freshBannerText'), label);
+  freshGo = onGo; freshDismiss = onDismiss;
+  b.hidden = false;
+}
+export function applyFreshBanner() {
+  if (!freshGo) return;
+  var fn = freshGo, btn = $('#freshBannerGo');
+  if (btn) btn.setAttribute('aria-disabled', 'true');
+  Promise.resolve().then(fn).then(function () {
+    if (btn) btn.removeAttribute('aria-disabled');
+  }, function () { if (btn) btn.removeAttribute('aria-disabled'); });
+}
+export function dismissFreshBanner() {
+  var fn = freshDismiss;
+  hideFreshBanner();
+  if (fn) fn();
+}
+
+// 空闲时提前备好当前章后面 10 章正文（只查 IndexedDB 里还没有当前 rev 的；关页面或切后台取消在跑的那轮）
+function runAheadPrefetch() {
+  if (Store.mode !== 'github' || Store.offline || document.hidden) return;
+  if (S.settings && S.settings.cacheAhead === false) return;
+  var book = currentBook(), list = [];
+  if (book && S.doc && S.sec) {
+    var cur = -1;
+    for (var i = 0; i < book.chapters.length; i++) {
+      var c = book.chapters[i];
+      if (c.doc === S.doc.id && (c.sec === S.sec.id || c.title === S.sec.title)) { cur = i; break; }
+    }
+    if (cur >= 0) {
+      for (var j = cur + 1; j < book.chapters.length && j <= cur + 10; j++) list.push({ doc: book.chapters[j].doc, sec: book.chapters[j].sec });
+    }
+  }
+  if (list.length) Store.cacheAhead(list).catch(function () {});
+}
+export var scheduleCacheAhead = debounce(runAheadPrefetch, 2000);
+export function stopCacheAhead() { scheduleCacheAhead.cancel ? scheduleCacheAhead.cancel() : null; cancelCacheAhead(); }
 
 function buildProse() {
   var prose = $('#prose');

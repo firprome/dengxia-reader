@@ -68,6 +68,7 @@
         <button type="button" class="chip-btn" id="railBtn" aria-controls="rail" aria-expanded="false">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/></svg>
           <span>评论</span>
+          <i class="n-dot" id="railNewDot" hidden aria-hidden="true"></i>
           <b class="count" id="railCount" hidden>0</b>
         </button>
         <button type="button" class="icon-btn" id="bmTop" aria-label="加书签" title="加书签" aria-pressed="false" hidden>
@@ -83,6 +84,11 @@
       </div>
     </header>
     <div class="read-progress" aria-hidden="true"><i id="readProgressBar"></i></div>
+    <div class="fresh-banner" id="freshBanner" hidden>
+      <span class="fresh-t" id="freshBannerText">这一章有新版本</span>
+      <button type="button" class="btn" id="freshBannerGo">换新版</button>
+      <button type="button" class="anchor-jump" id="freshBannerClose">先不看</button>
+    </div>
 
     <section class="settings-pop" id="settingsPop" role="dialog" aria-label="阅读设置" hidden>
       <div class="set-row">
@@ -130,6 +136,18 @@
       <div class="set-row">
         <span class="set-label" id="lblIndent">段首缩进</span>
         <button type="button" class="switch" id="swIndent" role="switch" aria-checked="false" aria-labelledby="lblIndent"><i></i><span class="switch-text">关</span></button>
+      </div>
+      <div class="set-row">
+        <span class="set-label" id="lblCacheAhead">自动备好后面的章节</span>
+        <button type="button" class="switch" id="swCacheAhead" role="switch" aria-checked="true" aria-labelledby="lblCacheAhead"><i></i><span class="switch-text">开</span></button>
+      </div>
+      <div class="set-row">
+        <span class="set-label">灵感便签</span>
+        <button type="button" class="anchor-jump" id="notesOpenSet">打开灵感箱</button>
+      </div>
+      <div class="set-row">
+        <span class="set-label">批注汇总</span>
+        <button type="button" class="anchor-jump" id="digestOpenSet">整理 / 复制</button>
       </div>
       <div class="set-row" id="updateRow" hidden>
         <span class="set-label" id="updateLabel">版本</span>
@@ -189,6 +207,7 @@
       <button type="button" class="chip-btn" data-f="done" aria-pressed="false">已处理</button>
       <button type="button" class="chip-btn" data-f="edit" aria-pressed="false">只看修改意见</button>
     </div>
+    <div class="review-bar" id="reviewBar" hidden></div>
     <div class="rail-body" id="railBody"></div>
     <form class="composer" id="composer" hidden>
       <p class="composer-target" id="composerTarget"></p>
@@ -212,6 +231,54 @@
       </div>
     </form>
   </aside>
+
+  <div class="sheet-overlay" id="notesPanel" role="dialog" aria-modal="true" aria-labelledby="notesTitle" hidden>
+    <div class="sheet-box">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title" id="notesTitle">灵感便签</h2>
+          <p class="sheet-sub">想到设定、人物或下章的点子，随手写一句。作者写稿前会看到，原话会收进灵感册。</p>
+        </div>
+        <button type="button" class="icon-btn" id="notesClose" aria-label="关闭灵感便签">×</button>
+      </div>
+      <form class="notes-form" id="notesForm">
+        <textarea id="notesText" rows="2" maxlength="2000" placeholder="比如：主角到下一个世界，力量换成…"></textarea>
+        <div class="notes-form-foot">
+          <span class="notes-count" id="notesCount">0/2000</span>
+          <button type="submit" class="btn btn-primary" id="notesSubmit">记下来</button>
+        </div>
+      </form>
+      <div class="rail-filters notes-filters" id="notesFilter" role="group" aria-label="便签筛选">
+        <button type="button" class="chip-btn" data-nf="open" aria-pressed="true">未收录</button>
+        <button type="button" class="chip-btn" data-nf="all" aria-pressed="false">全部</button>
+      </div>
+      <div class="sheet-body" id="notesList"></div>
+    </div>
+  </div>
+
+  <div class="sheet-overlay" id="digestPanel" role="dialog" aria-modal="true" aria-labelledby="digestTitle" hidden>
+    <div class="sheet-box">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title" id="digestTitle">批注汇总</h2>
+          <p class="sheet-sub">把你的意见、划的原文和作者回复整理成一份文本，方便复制或分享。</p>
+        </div>
+        <button type="button" class="icon-btn" id="digestClose" aria-label="关闭批注汇总">×</button>
+      </div>
+      <div class="rail-filters notes-filters" id="digestScope" role="group" aria-label="汇总范围">
+        <button type="button" class="chip-btn" data-ds="open" aria-pressed="true">只看未处理</button>
+        <button type="button" class="chip-btn" data-ds="all" aria-pressed="false">全部批注</button>
+      </div>
+      <div class="sheet-body digest-body">
+        <textarea id="digestText" class="digest-text" rows="9" readonly aria-label="批注汇总预览"></textarea>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-primary" id="digestCopy">复制全文</button>
+        <button type="button" class="btn" id="digestShare" hidden>分享…</button>
+        <button type="button" class="btn" id="digestDownload">下载 .md</button>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <div class="update-panel" id="updatePanel" hidden role="dialog" aria-modal="true" aria-labelledby="updateTitle">

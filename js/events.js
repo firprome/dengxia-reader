@@ -1,10 +1,10 @@
 /* 灯下 · 事件绑定（Phase 2 · P2-1 从 public/index.html 的内联脚本拆出，行为不变） */
-import { $, $$, NARROW_SIDEBAR, S, SHEET_RAIL, app, debounce, toast } from './core.js';
+import { $, $$, NARROW_SIDEBAR, S, SHEET_RAIL, app, debounce, text, toast } from './core.js';
 import { Store } from './data.js';
 import { IDB_KEY, IDB_KEY_V2, SEARCH_KEY, idbDel, idbKeys } from './store.js';
-import { autoGrow, expandCompose, hideSelbar, onSelbarAction, railOpen, renderRail, setComposeMode, setRail, setSidebar, sidebarOpen, submitCompose, syncGutter, syncScrim, updateComposerCount, updateSelection } from './comments.js';
+import { autoGrow, closeDigest, closeNotes, copyDigest, digestOpen, downloadDigest, expandCompose, handleReviewAction, hideSelbar, notesOpen, onSelbarAction, openDigest, openNotes, railOpen, renderRail, setComposeMode, setDigestScope, setNotesFilter, setRail, setSidebar, shareDigest, sidebarOpen, submitCompose, submitNote, syncGutter, syncScrim, updateComposerCount, updateSelection } from './comments.js';
 import { renderFoot, renderToc } from './library.js';
-import { openDoc, parseHash } from './render.js';
+import { applyFreshBanner, dismissFreshBanner, openDoc, parseHash, stopCacheAhead } from './render.js';
 import { runSearch } from './search.js';
 import { applySettings, closeSettings, flushState, invalidateTops, setSetting, settingsBtn, settingsPop, statReset, statTick, syncBmBtn, syncWidthOut, themeQuery, toggleBookmark, toggleDark, toggleSettings, track } from './settings.js';
 import { cancelRefresh, refreshItems, seedServerVer, showHome } from './home.js';
@@ -120,6 +120,34 @@ export function bindUI() {
   $('#rngWidth').addEventListener('input', function () { setSetting({ width: Number(this.value) }); });
   $('#swIndent').addEventListener('click', function () { setSetting({ indent: !S.settings.indent }); });
   $('#swContrast').addEventListener('click', function () { setSetting({ contrast: !S.settings.contrast }); });
+  $('#swCacheAhead').addEventListener('click', function () { setSetting({ cacheAhead: S.settings.cacheAhead === false }); });
+
+  // 审稿四件套：灵感便签箱、批注汇总、逐条审阅、新稿提示条
+  $('#notesOpenSet').addEventListener('click', function () { closeSettings(); openNotes(); });
+  $('#notesClose').addEventListener('click', closeNotes);
+  $('#notesPanel').addEventListener('click', function (e) { if (e.target === $('#notesPanel')) closeNotes(); });
+  $('#notesForm').addEventListener('submit', function (e) { e.preventDefault(); submitNote(); });
+  $('#notesText').addEventListener('input', function () { text($('#notesCount'), $('#notesText').value.length + '/2000'); });
+  $$('#notesFilter [data-nf]').forEach(function (b) {
+    b.addEventListener('click', function () { setNotesFilter(b.getAttribute('data-nf')); });
+  });
+  $('#digestOpenSet').addEventListener('click', function () { closeSettings(); openDigest(); });
+  $('#digestClose').addEventListener('click', closeDigest);
+  $('#digestPanel').addEventListener('click', function (e) { if (e.target === $('#digestPanel')) closeDigest(); });
+  $$('#digestScope [data-ds]').forEach(function (b) {
+    b.addEventListener('click', function () { setDigestScope(b.getAttribute('data-ds')); });
+  });
+  $('#digestCopy').addEventListener('click', copyDigest);
+  $('#digestShare').addEventListener('click', shareDigest);
+  $('#digestDownload').addEventListener('click', downloadDigest);
+  $('#freshBannerGo').addEventListener('click', applyFreshBanner);
+  $('#freshBannerClose').addEventListener('click', dismissFreshBanner);
+  ['#reviewBar', '#railBody'].forEach(function (sel) {
+    $(sel).addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-rv]') : null;
+      if (b && $(sel).contains(b) && b.getAttribute('aria-disabled') !== 'true') handleReviewAction(b.getAttribute('data-rv'));
+    });
+  });
   $('#bmBtn').addEventListener('click', toggleBookmark);
   $('#bmTop').addEventListener('click', toggleBookmark);
   // 滚到别处，书签按钮的「已加 / 加入」跟着当前位置变
@@ -151,7 +179,7 @@ export function bindUI() {
       return;
     }
     try {
-      ['dengxia.gh', 'dengxia.cache.v2', 'dengxia.settings', 'dengxia.themePicked', 'dengxia.themeExplicit', 'dengxia.lastLight', 'dengxia.bookmarks', 'dengxia.stats'].forEach(function (k) { localStorage.removeItem(k); });
+      ['dengxia.gh', 'dengxia.cache.v2', 'dengxia.settings', 'dengxia.themePicked', 'dengxia.themeExplicit', 'dengxia.lastLight', 'dengxia.bookmarks', 'dengxia.stats', 'dengxia.cmSeen', 'dengxia.notesSeen', 'dengxia.localnotes'].forEach(function (k) { localStorage.removeItem(k); });
     } catch (e) { /* 隐私模式 */ }
     // IndexedDB 里现在有三类：目录（cache.v3）、旧整库（cache.v2）、单章正文（ch:*）、搜索索引
     idbKeys().then(function (keys) {
@@ -211,6 +239,8 @@ export function bindUI() {
     var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
     if (e.key === 'Escape') {
       if (!settingsPop.hidden) { toggleSettings(false); return; }
+      if (notesOpen()) { closeNotes(); return; }
+      if (digestOpen()) { closeDigest(); return; }
       if (typing) { t.blur(); return; }
       if (railOpen()) { setRail(false); return; }
       if (sidebarOpen() && window.innerWidth <= NARROW_SIDEBAR) { setSidebar(false); return; }
@@ -252,11 +282,13 @@ export function bindUI() {
     }
     flushState();                                   // 切走前把设置和进度落盘
     cancelRefresh();                                // 在飞的那轮刷新取消掉（回来时会自动再查）
+    stopCacheAhead();                               // 后台也不再继续预取后面章节
     if (Store.mode === 'github') Store.pushState();
   });
   window.addEventListener('pagehide', function () {
     flushState();
     cancelRefresh();
+    stopCacheAhead();
     if (Store.mode === 'github') Store.pushState();
   });
 }

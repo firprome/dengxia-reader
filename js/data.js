@@ -28,6 +28,17 @@ function newIdClient() {
   var hex = Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
   return Date.now().toString(36) + hex;
 }
+var LOCAL_NOTES_KEY = 'dengxia.localnotes';
+var aheadGen = 0;
+export function cancelCacheAhead() { aheadGen++; }
+
+function readLocalFallbackNotes() {
+  try { var a = JSON.parse(localStorage.getItem(LOCAL_NOTES_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function saveLocalFallbackNotes(arr) {
+  try { localStorage.setItem(LOCAL_NOTES_KEY, JSON.stringify(arr)); } catch (e) { /* 隐私模式 */ }
+}
+
 // 评论按编号去重，保持原顺序（旧版本 bug 可能把同一条写进本地缓存两次）
 function dedupeComments(arr) {
   var out = [], seen = {};
@@ -188,7 +199,20 @@ function searchIndexHits(idx, q) {
 
 /* ---------- 写冲突合并：两台设备同时写同一份文件时，别把对方的那条弄丢 ---------- */
 
-// 评论：按 id 取并集，drop 里是我们这次明确删掉的
+// 同一编号冲突时，除了字段以我们这次操作的那份为准，replies 取双方并集：作者在电脑上刚写的回复不会被手机端补一句顶掉
+function mergeReplies(a, b) {
+  var out = [], seen = {};
+  (a || []).concat(b || []).forEach(function (r) {
+    if (!r || typeof r.text !== 'string') return;
+    var k = (r.by || '') + '|' + (r.at || '') + '|' + r.text;
+    if (seen[k]) return;
+    seen[k] = 1; out.push(r);
+  });
+  out.sort(function (x, y) { return String(x.at || '').localeCompare(String(y.at || '')); });
+  return out;
+}
+
+// 评论 / 灵感便签通用：按 id 取并集，drop 里是我们这次明确删掉的；同 id 时 replies 合并
 function mergeComments(remote, ours, drop) {
   var dropSet = {}, order = [], map = {};
   (drop || []).forEach(function (id) { dropSet[id] = 1; });
@@ -198,7 +222,9 @@ function mergeComments(remote, ours, drop) {
   ((ours && ours.items) || []).forEach(function (it) {
     if (!it || !it.id) return;
     if (!map[it.id]) order.push(it.id);
-    map[it.id] = it;                        // 同 id 以我们这份为准
+    var merged = Object.assign({}, it);
+    if (map[it.id] && map[it.id] !== it) merged.replies = mergeReplies(map[it.id].replies, it.replies);
+    map[it.id] = merged;
   });
   return { version: 1, items: order.filter(function (id) { return !dropSet[id]; }).map(function (id) { return map[id]; }) };
 }
@@ -232,6 +258,8 @@ export var Store = {
   stateTimer: 0,
   stateDirty: false,
   offline: false,
+  localNotes: [],
+  notesRemote: false,
 
   loadConfig: function () {
     try { return JSON.parse(localStorage.getItem('dengxia.gh') || 'null'); } catch (e) { return null; }
@@ -323,7 +351,7 @@ export var Store = {
     if (this.mode !== 'github' || !this.cache) return Promise.resolve();
     var c = this.cache;
     // 新格式只存目录；只有老数据仓（整库）才存 library
-    var payload = { at: Date.now(), catalog: c.catalog || null, library: c.catalog ? null : (c.library || null), imports: c.imports, comments: c.comments, state: c.state };
+    var payload = { at: Date.now(), catalog: c.catalog || null, library: c.catalog ? null : (c.library || null), imports: c.imports, comments: c.comments, state: c.state, notes: c.notes || null };
     return idbPut(IDB_KEY, payload).catch(function () { /* 存不下就算了，下次联网再拉 */ });
   },
   cacheLoad: function () {
@@ -354,7 +382,8 @@ export var Store = {
     return {
       lib: Object.assign({}, base, { docs: base.docs.concat((c.imports && c.imports.docs) || []) }),
       items: dedupeComments((c.comments && c.comments.items) || []),
-      state: c.state || {}
+      state: c.state || {},
+      notes: (this.cache && this.cache.notes) || null
     };
   },
   normalizeCache: function (v) {
@@ -367,7 +396,14 @@ export var Store = {
     var probe = fetch('/api/library', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     var timer = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1800); });
     return Promise.race([probe, timer]).then(function (lib) {
-      if (lib && lib.title) { self.mode = 'server'; return Promise.all([get('/api/library'), get('/api/data')]).then(function (r) { return { lib: r[0], items: r[1].items, state: r[1].state }; }); }
+      if (lib && lib.title) {
+        self.mode = 'server';
+        return Promise.all([get('/api/library'), get('/api/data'), get('/api/notes').catch(function () { return null; })]).then(function (r) {
+          self.notesRemote = !!(r[2] && Array.isArray(r[2].items));
+          self.localNotes = self.notesRemote ? r[2].items : readLocalFallbackNotes();
+          return { lib: r[0], items: r[1].items, state: r[1].state };
+        });
+      }
       self.mode = 'github';
       return self.githubInit();
     });
@@ -379,9 +415,9 @@ export var Store = {
     this.gh = { owner: cfg.owner || GH_DEFAULT.owner, repo: cfg.repo || GH_DEFAULT.repo, branch: cfg.branch || GH_DEFAULT.branch, token: cfg.token };
     this.sha = {};
     this.etag = {};
-    return Promise.all([this.ghPoll('catalog.json', true), this.ghPoll('imports.json'), this.ghPoll('comments.json'), this.ghPoll('state.json')]).then(function (r) {
+    return Promise.all([this.ghPoll('catalog.json', true), this.ghPoll('imports.json'), this.ghPoll('comments.json'), this.ghPoll('state.json'), this.ghPoll('notes.json', false).catch(function () { return { changed: false, data: null }; })]).then(function (r) {
       var cat = r[0].data;
-      var base = { imports: r[1].data || { version: 1, docs: [] }, comments: r[2].data || { version: 1, items: [] }, state: r[3].data || {} };
+      var base = { imports: r[1].data || { version: 1, docs: [] }, comments: r[2].data || { version: 1, items: [] }, state: r[3].data || {}, notes: r[4].data || { version: 1, items: [] } };
       function adopt(extra) {
         self.cache = Object.assign({}, base, extra);
         self.offline = false;
@@ -399,7 +435,7 @@ export var Store = {
       // 网络不行就用上次缓存的那份（离线可读）
       return self.cacheLoad().then(function (c) {
         if (c && (c.catalog || (c.library && c.library.docs))) {
-          self.cache = { catalog: c.catalog || null, library: c.catalog ? null : c.library, imports: c.imports || { version: 1, docs: [] }, comments: c.comments || { version: 1, items: [] }, state: c.state || {} };
+          self.cache = { catalog: c.catalog || null, library: c.catalog ? null : c.library, imports: c.imports || { version: 1, docs: [] }, comments: c.comments || { version: 1, items: [] }, state: c.state || {}, notes: c.notes || null };
           self.offline = true;
           var snap = self.snapshot();
           snap.offline = true;
@@ -536,6 +572,124 @@ export var Store = {
       throw err;
     });
   },
+  // 改一条已有评论（审阅「满意收掉」改 status；「还要改」往 replies 里加我的补充并重新打开）
+  updateItem: function (id, patch) {
+    if (this.mode === 'server') return post('/api/comments', { action: 'update', id: id, patch: patch }).then(function (r) { return r.item; });
+    var self = this;
+    if (!this.cache || !this.cache.comments) return Promise.reject(new Error('评论还没加载好'));
+    var prev = this.cache.comments.items.slice(), found = null;
+    this.cache.comments.items = prev.map(function (it) {
+      if (it.id !== id) return it;
+      var next = Object.assign({}, it);
+      if ('status' in patch) next.status = patch.status === 'done' ? 'done' : 'open';
+      if (Array.isArray(patch.replies)) next.replies = patch.replies.slice();
+      found = next;
+      return next;
+    });
+    if (!found) return Promise.reject(new Error('找不到这条评论'));
+    return this.ghPutFile('comments.json', { version: 1, items: this.cache.comments.items }, '评论状态与补充', mergeComments).then(function (written) {
+      if (written && Array.isArray(written.items)) {
+        self.cache.comments.items = written.items;
+        self.cacheSave();
+        var got = written.items.filter(function (x) { return x.id === id; })[0];
+        return got || found;
+      }
+      return found;
+    }).catch(function (err) { self.cache.comments.items = prev; throw err; });
+  },
+
+  /* ---------- 灵感便签（notes.json，私有仓或本机 data/notes.json；老本机服务没这接口时退回本机浏览器存） ---------- */
+  getNotesList: function () {
+    if (this.mode === 'server') return this.localNotes || [];
+    return (this.cache && this.cache.notes && Array.isArray(this.cache.notes.items)) ? this.cache.notes.items : [];
+  },
+  applyServerNotes: function (data) {
+    if (data && Array.isArray(data.items)) { this.localNotes = data.items; this.notesRemote = true; }
+  },
+  addNote: function (rawText) {
+    var cleanText = String(rawText || '').trim().slice(0, 2000);
+    if (!cleanText) return Promise.reject(new Error('先写一句灵感吧'));
+    var self = this;
+    if (this.mode === 'server') {
+      if (this.notesRemote) {
+        return post('/api/notes', { action: 'add', item: { text: cleanText } }).then(function (r) {
+          self.localNotes.push(r.item);
+          return r.item;
+        });
+      }
+      var loc = { id: 'loc' + newIdClient(), text: cleanText, status: 'open', at: new Date().toISOString(), replies: [] };
+      this.localNotes.push(loc);
+      saveLocalFallbackNotes(this.localNotes);
+      return Promise.resolve(loc);
+    }
+    if (!this.cache.notes || !Array.isArray(this.cache.notes.items)) this.cache.notes = { version: 1, items: [] };
+    var prev = this.cache.notes.items.slice();
+    var n = { id: newIdClient(), text: cleanText, status: 'open', at: new Date().toISOString(), replies: [] };
+    this.cache.notes.items.push(n);
+    return this.ghPutFile('notes.json', { version: 1, items: this.cache.notes.items }, '灵感便签：新增', function (remote, ours) { return mergeComments(remote, ours, []); }).then(function (written) {
+      if (written && Array.isArray(written.items)) self.cache.notes.items = written.items;
+      self.cacheSave();
+      return n;
+    }).catch(function (err) { self.cache.notes.items = prev; throw err; });
+  },
+  deleteNote: function (id) {
+    var self = this;
+    if (this.mode === 'server') {
+      if (!this.notesRemote) {
+        this.localNotes = this.localNotes.filter(function (n) { return n.id !== id; });
+        saveLocalFallbackNotes(this.localNotes);
+        return Promise.resolve();
+      }
+      return post('/api/notes', { action: 'delete', id: id }).then(function () {
+        self.localNotes = self.localNotes.filter(function (n) { return n.id !== id; });
+      });
+    }
+    if (!this.cache.notes) return Promise.resolve();
+    var prev = this.cache.notes.items.slice();
+    this.cache.notes.items = prev.filter(function (n) { return n.id !== id; });
+    return this.ghPutFile('notes.json', { version: 1, items: this.cache.notes.items }, '灵感便签：删除', function (remote, ours) { return mergeComments(remote, ours, [id]); }).then(function (written) {
+      if (written && Array.isArray(written.items)) self.cache.notes.items = written.items;
+      self.cacheSave();
+    }).catch(function (err) { self.cache.notes.items = prev; throw err; });
+  },
+  restoreNote: function (note) {
+    var self = this, copy = JSON.parse(JSON.stringify(note));
+    if (this.mode === 'server') {
+      if (!this.notesRemote) {
+        this.localNotes.push(copy);
+        saveLocalFallbackNotes(this.localNotes);
+        return Promise.resolve(copy);
+      }
+      return post('/api/notes', { action: 'add', item: copy }).then(function (r) {
+        if (!self.localNotes.some(function (n) { return n.id === r.item.id; })) self.localNotes.push(r.item);
+        return r.item;
+      });
+    }
+    if (!this.cache.notes) this.cache.notes = { version: 1, items: [] };
+    if (!this.cache.notes.items.some(function (n) { return n.id === copy.id; })) this.cache.notes.items.push(copy);
+    return this.ghPutFile('notes.json', { version: 1, items: this.cache.notes.items }, '灵感便签：撤销删除', function (remote, ours) { return mergeComments(remote, ours, []); }).then(function (written) {
+      if (written && Array.isArray(written.items)) self.cache.notes.items = written.items;
+      self.cacheSave();
+      return copy;
+    });
+  },
+
+  // 在线 GitHub 模式自动把后面 N 章拉进 IndexedDB（已有当前 rev 缓存的不会重复走网络）；切后台自动停
+  cacheAhead: function (list) {
+    var self = this, my = ++aheadGen;
+    if (this.mode !== 'github' || this.offline || !this.cache) return Promise.resolve(0);
+    function step(i) {
+      if (my !== aheadGen || document.hidden || self.offline || i >= list.length) return Promise.resolve(i);
+      var doc = self.snapshot().lib.docs.filter(function (d) { return d.id === list[i].doc; })[0];
+      var sec = doc && doc.sections.filter(function (s) { return String(s.id) === String(list[i].sec); })[0];
+      if (!sec || sec.html || !sec.f) return step(i + 1);
+      return self.getSection(doc, sec).catch(function () {}).then(function () {
+        return new Promise(function (r) { setTimeout(r, 180); }).then(function () { return step(i + 1); });
+      });
+    }
+    return step(0);
+  },
+
   saveState: function (patch) {
     if (this.mode === 'server') return post('/api/state', patch).catch(function () {});
     var st = this.cache.state;
@@ -568,7 +722,7 @@ export var Store = {
     var self = this;
     if (!this.gh || !this.cache || this.offline) return Promise.resolve(null);
     var libPath = this.cache.catalog ? 'catalog.json' : 'library.json';
-    return Promise.all([this.ghPoll('comments.json', false, signal), this.ghPoll(libPath, true, signal), this.ghPoll('imports.json', false, signal)]).then(function (r) {
+    return Promise.all([this.ghPoll('comments.json', false, signal), this.ghPoll(libPath, true, signal), this.ghPoll('imports.json', false, signal), this.ghPoll('notes.json', false, signal).catch(function () { return { changed: false }; })]).then(function (r) {
       var diff = { items: false, lib: false };
       if (r[0].changed && r[0].data) { self.cache.comments = r[0].data; diff.items = true; }
       if (r[1].changed && r[1].data) {
@@ -577,7 +731,8 @@ export var Store = {
         else if (!self.cache.catalog && d.docs) { self.cache.library = d; diff.lib = true; }
       }
       if (r[2].changed && r[2].data) { self.cache.imports = r[2].data; diff.lib = true; }
-      if (!diff.items && !diff.lib) return null;
+      if (r[3] && r[3].changed && r[3].data) { self.cache.notes = r[3].data; diff.notes = true; }
+      if (!diff.items && !diff.lib && !diff.notes) return null;
       self.cacheSave();
       if (diff.lib) self.pruneChapters();
       return diff;

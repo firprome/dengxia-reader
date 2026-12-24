@@ -1,7 +1,7 @@
 /* 灯下 · 应用内更新与全面屏手势（Phase 2 · P2-1 从 public/index.html 的内联脚本拆出，行为不变） */
 import { $, $$, NARROW_RAIL, NARROW_SIDEBAR, S, app, html, text, toast } from './core.js';
 import { GH_DEFAULT, Store } from './data.js';
-import { railOpen, renderCounts, renderRail, setRail, setSidebar, sidebarOpen, startCompose } from './comments.js';
+import { digestOpen, closeDigest, closeNotes, notesOpen, railOpen, renderCounts, renderRail, setRail, setSidebar, sidebarOpen, startCompose } from './comments.js';
 import { renderFoot, renderToc } from './library.js';
 import { setActive } from './render.js';
 import { applySettings, closeSettings, migrateThemeSetting, normalizeSettings } from './settings.js';
@@ -170,9 +170,11 @@ function appPluginApi() {
   return null;
 }
 
-// 系统返回手势（安卓全面屏从边缘滑回）：先收面板，再回上一级，最后才退出
-function handleHardwareBack() {
+// 系统返回手势（安卓全面屏从边缘滑回）：先收面板（含灵感便签/批注汇总弹层），再收编辑器/评论栏/目录，再回书架，最后才退出
+export function handleHardwareBack() {
   closeSettings();
+  if (notesOpen()) { closeNotes(); return; }
+  if (digestOpen()) { closeDigest(); return; }
   if (S.compose) { S.compose = null; renderRail(); return; }
   if (railOpen()) { setRail(false); return; }
   if (sidebarOpen() && window.innerWidth <= NARROW_SIDEBAR) { setSidebar(false); return; }
@@ -299,6 +301,7 @@ export function boot() {
         };
         S.lib = data.lib;
         S.items = data.items;
+        if (Store.mode === 'github') Store.cache.notes = data.notes || Store.cache.notes || null;
         applySettings();
         applyRefreshed(diff);
         renderToc();
@@ -325,7 +328,7 @@ export function boot() {
         try {
           Store.mode = 'github';
           Store.gh = { owner: cfg0.owner || GH_DEFAULT.owner, repo: cfg0.repo || GH_DEFAULT.repo, branch: cfg0.branch || GH_DEFAULT.branch, token: cfg0.token };
-          Store.cache = { catalog: c0.catalog || null, library: c0.catalog ? null : c0.library, imports: c0.imports || { version: 1, docs: [] }, comments: c0.comments || { version: 1, items: [] }, state: c0.state || {} };
+          Store.cache = { catalog: c0.catalog || null, library: c0.catalog ? null : c0.library, imports: c0.imports || { version: 1, docs: [] }, comments: c0.comments || { version: 1, items: [] }, state: c0.state || {}, notes: c0.notes || null };
           Store.offline = true;
           applyBootData(Store.snapshot());
           showedCached = true;

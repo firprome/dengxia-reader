@@ -1,6 +1,6 @@
 /* 灯下 · 阅读设置、正文、首页、我的书架（Phase 2 · P2-1 从 public/index.html 的 <style> 拆出，三段按原顺序加载） */
 /* ---------- 阅读设置 ---------- */
-.settings-pop{position:fixed;z-index:25;top:calc(var(--topbar-h) + var(--sat) - 6px);inset-inline-end:var(--sp-6);width:376px;max-width:calc(100vw - 24px);padding:var(--sp-4) var(--sp-4) var(--sp-3);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow)}
+.settings-pop{position:fixed;z-index:25;top:calc(var(--topbar-h) + var(--sat) - 6px);inset-inline-end:var(--sp-6);width:376px;max-width:calc(100vw - 24px);max-height:calc(100vh - var(--topbar-h) - var(--sat) - 16px);overflow:auto;padding:var(--sp-4) var(--sp-4) var(--sp-3);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow)}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:40px}
 .set-label{font:500 13px/1.4 var(--font-ui);letter-spacing:.02em}
 .seg{display:flex;gap:2px;padding:2px;border-radius:var(--r-md);background:var(--surface-2)}
