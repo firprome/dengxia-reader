@@ -3,14 +3,16 @@
 
 /* ---------- 离线缓存：整本正文太大，localStorage 装不下（配额约 5MB），放 IndexedDB ----------
  * 现在分三样存：
- *   cache.v3   目录 + 评论 + 进度 + 导入稿（不含正文）
- *   ch:<f>     单章正文（读到才存，目录里的 rev 变了就重取）
- *   search.v1  搜索索引（第一次搜索时才下载）
- * 旧的 cache.v2（整库）还认：升级后断网也能读，联网后自动换成新格式。
+ *   cache.v3    目录 + 评论 + 进度 + 导入稿（不含正文）
+ *   ch2:<f>     单章正文（读到才存，目录里的 rev 变了就重取）
+ *   search.v1   搜索索引（第一次搜索时才下载）
+ * 前缀从 ch: 升到 ch2:（2026-12-27）：旧版 sectionFromLegacy 会把 cache.v2 里按节序号匹配到的旧正文
+ * 写进新 rev 名下的 ch: 键，造成「标题新、正文旧」。升前缀让旧条目整体作废并由 pruneChapters 清理；
+ * cache.v2 只保留在 cacheLoad 整库缺失时的过渡回退，绝不再混进单章读取。
  */
 
 export var IDB_NAME = 'dengxia', IDB_STORE = 'kv', IDB_KEY = 'cache.v3', IDB_KEY_V2 = 'cache.v2';
-export var CH_PREFIX = 'ch:', SEARCH_KEY = 'search.v1';
+export var CH_PREFIX = 'ch2:', SEARCH_KEY = 'search.v1';
 
 function idbOpen() {
   return new Promise(function (resolve, reject) {

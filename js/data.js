@@ -462,35 +462,30 @@ export var Store = {
     var doc = this.snapshot().lib.docs.filter(function (d) { return d.id === id; })[0];
     return doc ? Promise.resolve(doc) : Promise.reject(new Error('找不到这个文档'));
   },
-  // 旧版缓存（整库一份）里翻这一章的正文：升级后第一次断网也能读
-  sectionFromLegacy: function (docId, sec) {
-    return idbGet(IDB_KEY_V2).then(function (old) {
-      var d = old && old.library && old.library.docs.filter(function (x) { return x.id === docId; })[0];
-      var s = d && d.sections.filter(function (x) { return String(x.id) === String(sec.id); })[0];
-      return s && s.html ? s.html : null;
-    }).catch(function () { return null; });
-  },
-  // 这一节的正文：目录里只有指纹，正文按需读，读到就存进 IndexedDB（断网也能翻）
-  getSection: function (doc, sec) {
-    if (sec.html) return Promise.resolve(sec);
+  // 这一节的正文：目录里只有指纹，正文按需读，读到就存进 IndexedDB（断网也能翻）。
+  // 铁律：正文必须来自当前目录对应的章节文件（ch2:<sec.f> 且 rev 一致，或实时 ghRaw），
+  // 绝不从旧版整库 cache.v2 按节序号 id 借正文——章节重写/改名后 id 不变，会把旧正文套上新标题，
+  // 还会以新 rev 写进缓存造成永久污染（2026-12-27 线上实证）。
+  // opts.force：手动同步时跳过内存与 IndexedDB 缓存，强制从 GitHub 重拉本章正文并覆盖缓存。
+  getSection: function (doc, sec, opts) {
+    var force = !!(opts && opts.force && sec.f);
+    if (!force && sec.html) return Promise.resolve(sec);
     var self = this;
     if (!sec.f) return Promise.reject(new Error('这一章在目录里没有正文文件'));
     function remember(html) {
       sec.html = html;
       return idbPut(CH_PREFIX + sec.f, { rev: sec.rev, html: html, at: Date.now() }).then(function () { return sec; }, function () { return sec; });
     }
-    return idbGet(CH_PREFIX + sec.f).then(function (hit) {
+    var cached = force ? Promise.resolve(null) : idbGet(CH_PREFIX + sec.f).catch(function () { return null; });
+    return cached.then(function (hit) {
       if (hit && hit.rev === sec.rev && hit.html) { sec.html = hit.html; return sec; }
-      return self.sectionFromLegacy(doc && doc.id, sec).then(function (legacyHtml) {
-        if (legacyHtml) return remember(legacyHtml);
-        // 缓存里没有：还是试一下网络（刚启动时可能只是还没连上），真断了再给离线提示
-        if (!self.gh) throw new Error('离线：这一章还没有缓存');
-        return self.ghRaw('chapters/' + sec.f + '.json').then(function (j) {
-          if (!j || !j.html) throw new Error('这一章的正文没读到');
-          return remember(j.html);
-        }).catch(function (err) {
-          throw self.offline ? new Error('离线：这一章还没有缓存') : err;
-        });
+      // 缓存里没有（或要求强制刷新）：走网络取章节正文文件；真断了再给离线提示
+      if (!self.gh) throw new Error('离线：这一章还没有缓存');
+      return self.ghRaw('chapters/' + sec.f + '.json').then(function (j) {
+        if (!j || !j.html) throw new Error('这一章的正文没读到');
+        return remember(j.html);
+      }).catch(function (err) {
+        throw self.offline ? new Error('离线：这一章还没有缓存') : err;
       });
     });
   },
@@ -759,7 +754,10 @@ export var Store = {
     (cat.docs || []).forEach(function (d) { (d.secs || []).forEach(function (s) { keep[s.f] = 1; }); });
     return idbKeys().then(function (keys) {
       (keys || []).forEach(function (k) {
-        if (typeof k === 'string' && k.indexOf(CH_PREFIX) === 0 && !keep[k.slice(CH_PREFIX.length)]) idbDel(k).catch(function () {});
+        if (typeof k !== 'string') return;
+        // 旧前缀 ch: 一律清掉（可能混有 cache.v2 借来的旧正文）；现行 ch2: 只清已不在目录里的孤儿章
+        if (k.indexOf('ch:') === 0) idbDel(k).catch(function () {});
+        else if (k.indexOf(CH_PREFIX) === 0 && !keep[k.slice(CH_PREFIX.length)]) idbDel(k).catch(function () {});
       });
     }).catch(function () {});
   },

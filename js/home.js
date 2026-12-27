@@ -338,10 +338,16 @@ export function refreshItems() {
   refreshInFlight = done;
   return done;
 }
-// 页面切到后台或要关掉时，把在飞的那一轮取消掉（省流量；回来时会自动再查一次）
+// 页面切到后台或要关掉时，把在飞的那一轮取消掉（省流量；回来时会自动再查一次）。
+// 同步清掉 refreshInFlight 并递增代数：旧轮 Promise 何时收尾不确定，不能让它把紧接着「回前台」的新轮合并掉，
+// 也不能让旧轮迟到的 finishRefresh 把新一轮的清空（代数不一致 finishRefresh 会直接返回）。
 export function cancelRefresh() {
-  if (!refreshCtl) return;
-  try { refreshCtl.abort(); } catch (e) { /* 老浏览器没有 abort 也无妨 */ }
+  if (!refreshInFlight && !refreshCtl) return;
+  refreshSeq++;
+  var ctl = refreshCtl;
+  refreshInFlight = null;
+  refreshCtl = null;
+  if (ctl) { try { ctl.abort(); } catch (e) { /* 老浏览器没有 abort 也无妨 */ } }
 }
 
 // ---------- 手动「同步最新书稿」 ----------
@@ -369,7 +375,7 @@ function refreshOpenChapterAfterSync(diff) {
   for (var i = 0; i < S.blocks.length; i++) {
     if (S.blocks[i].getBoundingClientRect().bottom > 80) { keepP = i; break; }
   }
-  return Store.getSection(freshDoc, freshSec).then(function () {
+  return Store.getSection(freshDoc, freshSec, Store.mode === 'github' ? { force: true } : undefined).then(function () {
     var titleChanged = freshSec.title !== secTitle;
     S.doc = freshDoc; S.sec = freshSec; S.active = null; S.compose = null;
     renderToc();
