@@ -7,7 +7,7 @@ import { renderFoot, renderToc } from './library.js';
 import { afterItemsChanged, applyFreshBanner, dismissFreshBanner, openDoc, parseHash, stopCacheAhead } from './render.js';
 import { runSearch } from './search.js';
 import { applySettings, closeSettings, flushState, invalidateTops, setSetting, settingsBtn, settingsPop, statReset, statTick, syncBmBtn, syncWidthOut, themeQuery, toggleBookmark, toggleDark, toggleSettings, track } from './settings.js';
-import { cancelRefresh, refreshItems, seedServerVer, showHome } from './home.js';
+import { cancelRefresh, refreshItems, seedServerVer, showHome, syncManuscriptNow } from './home.js';
 import { showSetup } from './boot.js';
 import { checkUpdate, setupLongPress, startUpdate, updateInfo, updatePanelHide } from './platform.js';
 
@@ -178,6 +178,7 @@ export function bindUI() {
   $('#updateBtn').addEventListener('click', function () {
     if (updateInfo) startUpdate(); else checkUpdate(true);
   });
+  $('#syncBookBtn').addEventListener('click', function () { syncManuscriptNow(); });
   $('#updateRetry').addEventListener('click', function () { updatePanelHide(); startUpdate(); });
   $('#updateClose').addEventListener('click', updatePanelHide);
   // 隐私：一键清掉这台设备上的令牌、缓存、设置（不影响云端数据）
@@ -282,6 +283,7 @@ export function bindUI() {
   });
 
   window.addEventListener('focus', refreshItems);
+  window.addEventListener('online', function () { refreshItems(); });
   // 轮询间隔按「到点时的模式」定：GitHub 模式 60 秒一次，本机 6 秒一次。
   // （写死成一个 setInterval 的话，启动时模式还没定，两种模式都会按 6 秒跑）
   (function poll() {

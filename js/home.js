@@ -4,7 +4,7 @@ import { Store, cancelCacheAhead } from './data.js';
 import { CH_PREFIX, idbGet } from './store.js';
 import { hideSelbar, openDigest, openNotes, rebuildSecIndex, refreshNotesBadges, refreshNotifBadges, renderCounts, renderNotesIfOpen, renderRail, secKey, setRail, syncGutter } from './comments.js';
 import { bookList, bookReadCount, chapterIndexInBook, renderFoot, renderToc } from './library.js';
-import { decorateBlock, hideFreshBanner, openBook, openDoc, renderChapterComments, renderDoc, scheduleCacheAhead, showFreshBanner, withViewTransition } from './render.js';
+import { decorateBlock, hideFreshBanner, openBook, openDoc, renderChapterComments, renderDoc, renderPager, scheduleCacheAhead, showFreshBanner, withViewTransition } from './render.js';
 import { IMPORT_COVERS, fmtSpan, invalidateTops, loadBookmarks, loadStats, saveBookmarks, shelfBookmarks, syncBmBtn, todayKey } from './settings.js';
 
 
@@ -223,15 +223,20 @@ export function applyRefreshed(diff) {
   if (diff.lib) {
     renderToc();
     renderFoot();
+    if (S.doc && S.sec && !$('#doc').hidden) renderPager();
     var current = S.doc && S.lib.docs.filter(function (d) { return d.id === S.doc.id; })[0];
-    var freshSec = current && S.sec && current.sections.filter(function (s) { return s.title === S.sec.title; })[0];
+    // 章节改名后标题对不上：优先按稳定的节序号 id 匹配，再退回按标题匹配
+    var freshSec = current && S.sec && (current.sections.filter(function (s) { return String(s.id) === String(S.sec.id); })[0] || current.sections.filter(function (s) { return s.title === S.sec.title; })[0]);
     // 新格式的目录里只有指纹：指纹没变就什么都不做；当前这章变了改为顶部提示条，不趁人读着半截整章重画
     var changed = freshSec && S.sec && (freshSec.rev ? freshSec.rev !== S.sec.rev : freshSec.html !== S.sec.html);
     if (changed) {
       var rv = revValue(freshSec);
       if (rv !== dismissedFreshVal) {
         var targetDoc = current, targetSec = freshSec;
-        showFreshBanner(targetSec.title + ' 有新稿了，点「换新版」看最新内容', function () {
+        var bannerMsg = targetSec.title !== S.sec.title
+          ? ('本章已更名为「' + targetSec.title + '」，点「换新版」看最新内容')
+          : (targetSec.title + ' 有新稿了，点「换新版」看最新内容');
+        showFreshBanner(bannerMsg, function () {
           // 记住当前看在哪一段附近，换新版后落回同一段，不把人甩回章头
           var keepP = null;
           for (var i = 0; i < S.blocks.length; i++) {
@@ -244,6 +249,9 @@ export function applyRefreshed(diff) {
           }).catch(function () { toast('新稿暂时取不到，稍后再试'); });
         }, function () { dismissedFreshVal = rv; });
       }
+    } else if (current && S.doc && S.sec && !freshSec) {
+      toast('当前阅读的章节已调整，请从左侧目录重新进入');
+      scheduleCacheAhead();
     } else if (current && S.doc && current.mtimeMs > S.doc.mtimeMs) {
       toast('书稿目录有更新');
       scheduleCacheAhead();
@@ -279,13 +287,17 @@ function applyServerRefresh(lib, data, notesData) {
 // 真正跑一轮刷新；signal 用来取消（页面切走时）
 function runRefresh(signal) {
   if (Store.mode === 'github') {
-    if (Store.stateDirty || Store.offline) return Promise.resolve();
+    // 不再因 stateDirty / offline 跳过：轮询只拉评论、目录、导入稿、便签，不碰正在保存的 state.json；
+    // 曾被判成离线的会话也必须靠轮询重新连上书库。读到半截时不抢屏，applyRefreshed 只弹提示条。
+    var wasOffline = Store.offline;
     return Store.refreshGithub(signal).then(function (diff) {
-      if (!diff) return;
       var snap = Store.snapshot();
-      S.items = snap.items;
-      S.lib = snap.lib;
-      applyRefreshed(diff);
+      if (diff || wasOffline) {
+        S.items = snap.items;
+        S.lib = snap.lib;
+        applyRefreshed(diff || { lib: true });
+      }
+      if (wasOffline && !Store.offline) toast('已重新连上书库，书稿与评论已刷新');
     });
   }
   return fetchVersion(signal).then(function (v) {
@@ -330,4 +342,85 @@ export function refreshItems() {
 export function cancelRefresh() {
   if (!refreshCtl) return;
   try { refreshCtl.abort(); } catch (e) { /* 老浏览器没有 abort 也无妨 */ }
+}
+
+// ---------- 手动「同步最新书稿」 ----------
+// 与后台轮询不同：用户主动点了就是要立刻看到最新结果。绕过轮询合并与在飞取消，强制不带旧 ETag 拉新目录；
+// 若正在读某一章，直接原地重载这一章最新正文（保留段落位置），失败给出真实原因与「重试」入口。
+var manualSyncInFlight = null;
+function refreshOpenChapterAfterSync(diff) {
+  var reading = !!(S.doc && S.sec && !$('#doc').hidden);
+  var docId = S.doc && S.doc.id, secId = S.sec && S.sec.id, secTitle = S.sec && S.sec.title;
+  if (!reading) {
+    applyRefreshed(diff || { lib: true });
+    renderToc();
+    if (!$('#home').hidden) showHome({ silent: true });
+    toast('书稿已同步到最新');
+    return Promise.resolve();
+  }
+  var freshDoc = S.lib.docs.filter(function (d) { return d.id === docId; })[0];
+  var freshSec = freshDoc && (freshDoc.sections.filter(function (s) { return String(s.id) === String(secId); })[0] || freshDoc.sections.filter(function (s) { return s.title === secTitle; })[0]);
+  if (!freshDoc || !freshSec) {
+    showHome({ silent: true });
+    toast('本章已从最新目录里移走，已带你回书架');
+    return Promise.resolve();
+  }
+  var keepP = null;
+  for (var i = 0; i < S.blocks.length; i++) {
+    if (S.blocks[i].getBoundingClientRect().bottom > 80) { keepP = i; break; }
+  }
+  return Store.getSection(freshDoc, freshSec).then(function () {
+    var titleChanged = freshSec.title !== secTitle;
+    S.doc = freshDoc; S.sec = freshSec; S.active = null; S.compose = null;
+    renderToc();
+    hideFreshBanner();
+    dismissedFreshVal = revValue(freshSec);
+    withViewTransition(function () { renderDoc({ p: keepP, focus: false }); }, '同步后的章节显示失败');
+    toast(titleChanged ? ('已同步新稿，本章现为「' + freshSec.title + '」') : '书稿已同步，当前是最新版');
+  }).catch(function (err) {
+    applyRefreshed(diff || { lib: true });
+    throw err;
+  });
+}
+export function syncManuscriptNow() {
+  if (manualSyncInFlight) return manualSyncInFlight;
+  var btn = $('#syncBookBtn');
+  if (btn) { btn.disabled = true; text(btn, '正在同步…'); }
+  function finish() {
+    if (btn) { btn.disabled = false; text(btn, '同步最新书稿'); }
+  }
+  function failToast(msg) {
+    var reason = String(msg || '网络暂时连不上');
+    if (reason.length > 80) reason = reason.slice(0, 80) + '…';
+    toast('同步没成功：' + reason + '（当前仍是本机缓存）', '重试', function () { syncManuscriptNow(); });
+  }
+
+  var work;
+  if (Store.mode === 'github') {
+    cancelRefresh();
+    work = Store.refreshGithub(undefined, { force: true }).then(function (diff) {
+      var snap = Store.snapshot();
+      S.items = snap.items;
+      S.lib = snap.lib;
+      return refreshOpenChapterAfterSync(diff || { lib: true });
+    });
+  } else {
+    serverVer.lib = null; serverVer.items = null; serverVer.notes = null;
+    Store.docCache = {};
+    work = Promise.all([get('/api/library'), get('/api/data'), get('/api/notes').catch(function () { return null; })]).then(function (r) {
+      S.items = r[1].items || [];
+      S.lib = r[0];
+      if (r[2]) Store.applyServerNotes(r[2]);
+      return refreshOpenChapterAfterSync({ lib: true, items: true });
+    });
+  }
+  manualSyncInFlight = work.then(function () {
+    finish();
+    manualSyncInFlight = null;
+  }, function (err) {
+    finish();
+    manualSyncInFlight = null;
+    failToast(err && err.message ? err.message : String(err));
+  });
+  return manualSyncInFlight;
 }

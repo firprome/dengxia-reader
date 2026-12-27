@@ -26,7 +26,7 @@ export function applyBootData(data) {
   renderToc();
   renderFoot();
   renderRail();
-  if (data.offline) toast('离线：先读的是上次缓存的内容');
+  if (data.offline) toast('当前离线：先读上次缓存，联网后会自动刷新');
   // 每次打开页面都先到「我的书架」，在书架上选一本书进去（启动初次进书架不做淡入淡出）
   showHome({ silent: true });
 }

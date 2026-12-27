@@ -436,6 +436,9 @@ export var Store = {
       return self.cacheLoad().then(function (c) {
         if (c && (c.catalog || (c.library && c.library.docs))) {
           self.cache = { catalog: c.catalog || null, library: c.catalog ? null : c.library, imports: c.imports || { version: 1, docs: [] }, comments: c.comments || { version: 1, items: [] }, state: c.state || {}, notes: c.notes || null };
+          // 刚才并发的几路里可能有部分已成功并写进 etag：但 self.cache 现在用的是本地旧缓存，
+          // 带着那些 ETag 下轮 If-None-Match 会拿到 304，永远换不上新目录。落到离线缓存就清空 ETag。
+          self.etag = {};
           self.offline = true;
           var snap = self.snapshot();
           snap.offline = true;
@@ -718,11 +721,17 @@ export var Store = {
   },
   // 轮询：带 ETag，没变就是 304（不消耗配额），变了才换缓存。返回 { items, lib } 说明哪边变了，都没变返回 null
   // signal（可选）：页面切走时取消在飞的请求；被取消时这里吞掉错误、返回 null，不会把半截数据写进缓存
-  refreshGithub: function (signal) {
+  // opts.force：手动「同步最新书稿」用——清掉目录 ETag 强制拿 200 全量，失败时把真实错误抛给调用方提示用户。
+  // 普通轮询（不传 opts）也允许在 offline=true 时重试联网：一旦成功就把 offline 清回 false，自动恢复。
+  refreshGithub: function (signal, opts) {
     var self = this;
-    if (!this.gh || !this.cache || this.offline) return Promise.resolve(null);
+    if (!this.gh || !this.cache) return Promise.resolve(null);
+    var force = !!(opts && opts.force);
+    var wasOffline = self.offline;
     var libPath = this.cache.catalog ? 'catalog.json' : 'library.json';
+    if (force || wasOffline) delete self.etag[libPath];
     return Promise.all([this.ghPoll('comments.json', false, signal), this.ghPoll(libPath, true, signal), this.ghPoll('imports.json', false, signal), this.ghPoll('notes.json', false, signal).catch(function () { return { changed: false }; })]).then(function (r) {
+      self.offline = false;
       var diff = { items: false, lib: false };
       if (r[0].changed && r[0].data) { self.cache.comments = r[0].data; diff.items = true; }
       if (r[1].changed && r[1].data) {
@@ -732,11 +741,15 @@ export var Store = {
       }
       if (r[2].changed && r[2].data) { self.cache.imports = r[2].data; diff.lib = true; }
       if (r[3] && r[3].changed && r[3].data) { self.cache.notes = r[3].data; diff.notes = true; }
-      if (!diff.items && !diff.lib && !diff.notes) return null;
+      if (!wasOffline && !diff.items && !diff.lib && !diff.notes) return null;
+      if (wasOffline && !diff.lib) diff.lib = true;   // 从离线恢复：强制刷新一次目录/当前页状态
       self.cacheSave();
       if (diff.lib) self.pruneChapters();
       return diff;
-    }).catch(function () { return null; });
+    }).catch(function (err) {
+      if (force && !(err && err.name === 'AbortError')) throw err;
+      return null;
+    });
   },
   // 目录换了：把本机已经不用到的章节缓存清掉（章节文件改名、稿子被删）
   pruneChapters: function () {

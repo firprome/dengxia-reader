@@ -324,6 +324,12 @@ function chapterNav() {
   var book = currentBook();
   if (book) {
     var idx = chapterIndexInBook(book, S.doc.id, S.sec.title);
+    if (idx < 0) {
+      // 稿子改了章节名但当前页还没换新版：按节序号 id 找位置，「第几章 / 共几章」和下一章不至于丢
+      for (var i = 0; i < book.chapters.length; i++) {
+        if (book.chapters[i].doc === S.doc.id && String(book.chapters[i].sec) === String(S.sec.id)) { idx = i; break; }
+      }
+    }
     if (idx >= 0) {
       return { book: book, idx: idx, prev: idx > 0 ? book.chapters[idx - 1] : null, next: idx < book.chapters.length - 1 ? book.chapters[idx + 1] : null };
     }
@@ -334,7 +340,7 @@ function chapterNav() {
   var next = si < S.doc.sections.length - 1 ? { doc: S.doc.id, sec: S.doc.sections[si + 1].id, title: S.doc.sections[si + 1].title } : null;
   return { book: null, idx: si, prev: prev, next: next };
 }
-function renderPager() {
+export function renderPager() {
   var pager = $('#pager');
   pager.replaceChildren();
   var nav = chapterNav();

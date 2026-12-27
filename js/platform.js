@@ -298,6 +298,7 @@ export function boot() {
         if ('progress' in st) S.progress = st.progress;
         if (st.read) S.read = st.read;
         Store.offline = !!data.offline;
+        if (Store.offline) toast('当前离线：先读上次缓存，联网后会自动刷新');
         var diff = {
           items: JSON.stringify(S.items) !== JSON.stringify(data.items),
           lib: JSON.stringify(S.lib) !== JSON.stringify(data.lib)
